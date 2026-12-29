@@ -113,15 +113,15 @@ b:'<path d="M16.500 32c1-4 2.500-5 3-7h6c.5 2 2 3 3 7z"/><path d="M22.500 8c6 5 
 q:'<path d="M15 32l-5-20 7 9 1.500-13 4 12.500 4-12.500L28 21l7-9-5 20z"/><circle cx="10" cy="11" r="2.300"/><circle cx="18.500" cy="7" r="2.300"/><circle cx="26.500" cy="7" r="2.300"/><circle cx="35" cy="11" r="2.300"/><path class="l" d="M15.500 28.500h14"/>',
 k:'<path d="M21 3.500h3V7h3.500v3H24v5h-3v-5h-3.500V7H21z"/><path d="M15 32c-7-8-7-17 0-17 4 0 6.500 2.500 7.500 5 1-2.500 3.500-5 7.500-5 7 0 7 9 0 17z"/><path class="l" d="M15.500 28.500h14"/>'};
 const IMG={};for(const c of 'wb')for(const t in SHAPE){const w=c=='w',svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45" width="180" height="180"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="10" x2="36" y1="0" y2="0"><stop offset="0" stop-color="'+(w?'#fffdf7':'#6b6662')+'"/><stop offset=".45" stop-color="'+(w?'#f4ead6':'#3d3936')+'"/><stop offset="1" stop-color="'+(w?'#c4b091':'#171514')+'"/></linearGradient></defs><style>path,circle,ellipse{fill:url(#g);stroke:'+(w?'#4a3d2c':'#0b0a09')+';stroke-width:1.1;stroke-linejoin:round}.l{fill:none;stroke:'+(w?'#8a7658':'#a59e97')+';stroke-linecap:round}.e{fill:'+(w?'#4a3d2c':'#d8d2cb')+';stroke:none}</style><ellipse cx="23" cy="40" rx="13" ry="2.500" style="fill:#0004;stroke:none"/>'+SHAPE[t]+BASE+'</svg>';IMG[c+t]='data:image/svg+xml,'+encodeURIComponent(svg)}
-function draw(){const last=lastMove?[lastMove.from,lastMove.to]:[],b=game.board(),B=$('board');B.textContent='';const tos=sel?game.moves({square:sel,verbose:true}).map(m=>m.to):[];
+function draw(){const last=lastMove?[lastMove.from,lastMove.to]:[],shown=view==null?game:new Chess([...hist,game.fen()][view]),b=shown.board(),B=$('board');B.textContent='';const tos=sel?game.moves({square:sel,verbose:true}).map(m=>m.to):[];
 for(let i=0;i<64;i++){const j=flip?63-i:i,r=j>>3,f=j%8,s=sq(r,f),p=b[r][f],d=document.createElement('div');
 if((r+f)%2)d.className='d';if(s==sel)d.classList.add('sel');if(tos.includes(s))d.classList.add('to');if(hint.includes(s))d.classList.add('hint');
 if(p){const g=document.createElement('img');g.src=IMG[p.color+p.type];g.alt=p.color+p.type;g.draggable=false;d.append(g);if(tos.includes(s))d.classList.add('cap')}
 if(i%8==0){const c=document.createElement('i');c.className='rk';c.textContent=s[1];d.append(c)}if(i>=56){const c=document.createElement('i');c.className='fl';c.textContent=s[0];d.append(c)}
-if(last.includes(s))d.classList.add('last');if(badge&&badge.sq==s){const q=document.createElement('b');q.textContent=badge.icon;q.style.background=badge.color;d.append(q)}d.onclick=()=>tap(s);B.append(d)}
+if(view==null&&last.includes(s))d.classList.add('last');if(view==null&&badge&&badge.sq==s){const q=document.createElement('b');q.textContent=badge.icon;q.style.background=badge.color;d.append(q)}d.onclick=()=>tap(s);B.append(d)}
 drawArrow();
 $('turn').textContent=game.turn()=='w'?'نۆرە: سپی':'نۆرە: ڕەش'}
-let badge=null;const evals=new Map();
+let view=null;let badge=null;const evals=new Map();
 function evalFen(f){if(!evals.has(f)){const c=new Chess(f);const job=c.game_over()?Promise.resolve({val:c.in_checkmate()?-100000:0}):sfMove(f,20,500).then(r=>{if(!r)evals.delete(f);return r});evals.set(f,job)}return evals.get(f)}
 async function grade(){if(!hist.length)return;const all=[...hist,game.fen()];let i=hist.length-1;if(vs&&all[i].split(' ')[1]!=vs&&i>0)i--;
 const c=new Chess(all[i]),m=c.moves({verbose:true}).find(m=>{c.move(m);const same=c.fen().split(' ')[0]==all[i+1].split(' ')[0];c.undo();return same});if(!m)return;
@@ -322,7 +322,7 @@ try{const c=JSON.parse(localStorage.getItem('cg'));if(c&&!localStorage.getItem('
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 {const room=new URLSearchParams(location.search).get('room'),say=t=>$('omsg').textContent=t;
-const LOCK=['best','play','turn','new','first','undo','redo','review','load','cc','li','lines','file'];
+const LOCK=['best','play','turn','new','review','load','cc','li','lines','file'];
 let peer=null,conn=null,me=null,link='',over=false,clk=null,last=0,timer=null,mv=[],min=0,offer={},host=false,hid='';
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const save=()=>{if(host&&me)store('og',{room:hid,color:me,min,mv,clk,over})};
@@ -340,9 +340,12 @@ function tick(){const now=Date.now(),d=now-last;last=now;if(!me||!clk||over||!hi
 if(game.game_over()){over=true;return}
 const t=game.turn();clk[t]=Math.max(0,clk[t]-d);show();
 if(t==me&&!clk[t]){over=true;send({t:'flag'});finish('کاتەکەت تەواو بوو. دۆڕایت.')}}
-tap=s=>{if(me){tick();if(!conn||!conn.open||over)return}const n=hist.length;oTap(s);
+window.online=()=>!!me;
+const look=i=>{view=i>=hist.length?null:Math.max(0,i);sel=null;draw();status(view==null?'':'سەیری جوڵەی '+view+' دەکەیت')};
+for(const[id,to]of[['first',()=>0],['undo',()=>(view??hist.length)-1],['redo',()=>(view??hist.length)+1]]){const o=$(id).onclick;$(id).onclick=()=>me?look(to()):o()}
+tap=s=>{if(view!=null)return look(hist.length);if(me){tick();if(!conn||!conn.open||over)return}const n=hist.length;oTap(s);
 if(me&&hist.length>n){mv.push({from:lastMove.from,to:lastMove.to,promotion:lastMove.promotion||'q'});save();send({t:'move',from:lastMove.from,to:lastMove.to,promotion:lastMove.promotion||'q',left:clk&&clk[me]})}};
-function start(color,m,old){me=color;min=m;offer={};over=!!(old&&old.over);mv=old?old.mv.slice():[];game=new Chess();hist=[];future=[];busy=false;side=me;vs=me;flip=me=='b';lock(true);changed();for(const x of mv){hist.push(game.fen());lastMove=game.move(x)}refresh();$('oact').hidden=false;
+function start(color,m,old){view=null;me=color;min=m;offer={};over=!!(old&&old.over);mv=old?old.mv.slice():[];game=new Chess();hist=[];future=[];busy=false;side=me;vs=me;flip=me=='b';lock(true);changed();for(const x of mv){hist.push(game.fen());lastMove=game.move(x)}refresh();$('oact').hidden=false;
 clk=old&&old.clk?{...old.clk}:min?{w:min*60000,b:min*60000}:null;last=Date.now();clearInterval(timer);timer=setInterval(tick,250);
 $('oclock').hidden=!clk;show();$('ochat').hidden=false;$('olog').textContent='';$('ocolor').disabled=$('otime').disabled=true;
 say(me=='w'?'دەستت پێکرد! تۆ سپیت، دەست پێ بکە.':'دەستت پێکرد! تۆ ڕەشیت.');$('board').scrollIntoView({behavior:'smooth'})}
@@ -366,7 +369,7 @@ if(m.t=='flag'){clk&&(clk[other(me)]=0,show());return finish('کاتی هاوڕ�
 if(m.t!='move'||game.turn()==me)return;
 const before=game.fen(),done=game.move(m);if(!done)return;hist.push(before);future=[];mv.push({from:m.from,to:m.to,promotion:m.promotion});offer={};
 if(clk&&typeof m.left=='number'){clk[other(me)]=m.left;last=Date.now();show()}
-changed();lastMove=done;refresh();save()});
+view=null;changed();lastMove=done;refresh();save()});
 c.on('close',()=>{if(c===conn)end()})}
 const ready=()=>me&&conn&&conn.open;
 $('ores').onclick=()=>{if(ready()&&!over&&confirm('دڵنیایت وازدەهێنیت؟')){send({t:'resign'});finish('وازت هێنا.')}};
@@ -388,6 +391,25 @@ $('oleave').onclick=()=>{store('og',null);location.href=location.pathname};
 const old=store('og');
 if(room){$('ocolor').disabled=$('otime').disabled=true;$('online').open=true;say('پەیوەست دەبیت…');open(join)}
 else if(old){$('online').open=true;hid=old.room;start(old.color,old.min,old);hosting()}}
+</script>
+<script>
+{const WORDS={wrong:'باشە',blunder:'ئەی عەمرت نەمێنێت',good:'جوانە',great:'جوانە هەی نێرەکەر'},clips={},said=new Set();
+for(const k in WORDS){const a=new Audio();for(const x of['mp3','m4a']){const c=document.createElement('source');c.src='sounds/'+k+'.'+x;a.append(c)}a.preload='auto';clips[k]=a}
+addEventListener('pointerdown',()=>{for(const a of Object.values(clips)){a.muted=true;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false})}},{once:true});
+function say(k){if($('snd').textContent.includes('🔇'))return;const a=clips[k];a.muted=false;a.currentTime=0;a.play().catch(()=>{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(WORDS[k]),v=speechSynthesis.getVoices().find(v=>/^(ckb|ku|fa|ar)/i.test(v.lang));if(v){u.voice=v;u.lang=v.lang}else u.lang='ar';speechSynthesis.speak(u)})}
+async function judge(before,after){const[a,b]=await Promise.all([evalFen(before),evalFen(after)]);if(!a||!b)return;const cap=x=>Math.max(-1500,Math.min(1500,x)),loss=cap(a.val)+cap(b.val);
+if(loss>=300)say('blunder');else if(loss>=120)say('wrong');else if(loss<20)say('great');else if(loss<50)say('good')}
+let prev=null,len=0;const base=draw;
+draw=()=>{base();const n=hist.length,g=view==null?game:new Chess([...hist,game.fen()][view]),now={};g.board().forEach((r,i)=>r.forEach((p,f)=>{if(p)now[sq(i,f)]=p.color+p.type}));
+if(prev){const gone=Object.keys(prev).filter(s=>prev[s]!=now[s]),came=Object.keys(now).filter(s=>prev[s]!=now[s]);
+if(came.length<=2&&gone.length<=4)for(const to of came){const from=gone.find(s=>prev[s]==now[to]&&!now[s])||gone.find(s=>prev[s][0]==now[to][0]&&!now[s]);if(!from)continue;
+const at=s=>{let i=(8-s[1])*8+'abcdefgh'.indexOf(s[0]);return $('board').children[flip?63-i:i]},x=at(from),y=at(to),img=y.querySelector('img');if(!img||!img.animate)continue;
+y.style.position='relative';img.style.position='relative';img.style.zIndex=5;
+img.animate([{transform:`translate(${x.offsetLeft-y.offsetLeft}px,${x.offsetTop-y.offsetTop}px)`},{transform:'none'}],{duration:220,easing:'ease-in-out'})}}
+prev=now;if(!n)said.clear();
+if(view==null&&n==len+1){const before=hist[n-1],after=game.fen(),key=before+after,mine=window.online?.()||!vs||before.split(' ')[1]==vs;if(mine&&!said.has(key)){said.add(key);judge(before,after)}}
+if(view==null)len=n};
+draw()}
 </script>
 </body>
 </html>
