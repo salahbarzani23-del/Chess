@@ -72,6 +72,11 @@ b.onclick=()=>{if(p){p.prompt();p=null}else alert('ئایفۆن: لە Safari د�
 <div class="row"><button id="review">📊 شیکردنەوەی یاری</button></div>
 <details id="online"><summary>👥 یاری لەگەڵ هاوڕێ</summary>
 <div class="row"><button class="main" id="oinvite">لینک دروست بکە و بینێرە</button><button id="oleave" hidden>کۆتایی پێبهێنە</button></div>
+<div class="row"><label>ڕەنگی من <select id="ocolor"><option value="w">سپی</option><option value="b">ڕەش</option><option value="r">هەڕەمەکی</option></select></label>
+<label>کاتژمێر <select id="otime"><option value="0">بێ کات</option><option value="3">٣ خولەک</option><option value="5">٥ خولەک</option><option value="10" selected>١٠ خولەک</option><option value="15">١٥ خولەک</option></select></label></div>
+<div id="oclock" hidden style="display:flex;justify-content:space-between;font-size:1.2em;margin:8px 0"><span id="cme"></span><span id="cop"></span></div>
+<div id="ochat" hidden><div id="olog" aria-live="polite" style="max-height:140px;overflow-y:auto;overflow-wrap:anywhere"></div>
+<form id="oform" class="row"><input id="otext" maxlength="200" autocomplete="off" placeholder="نامە بنووسە" style="flex:1"><button>بنێرە</button></form></div>
 <div id="omsg" style="text-align:center;margin:8px 0;overflow-wrap:anywhere"></div></details>
 <details id="music"><summary>🎵 گۆرانی YouTube</summary>
 <input id="ytq" type="search" enterkeyhint="search" placeholder="ناوی گۆرانی بنووسە" autocomplete="off" style="margin-top:10px">
@@ -280,29 +285,54 @@ btn.onclick=find;q.onkeydown=e=>{if(e.key==='Enter')find()}}
 <script>
 {const room=new URLSearchParams(location.search).get('room'),say=t=>$('omsg').textContent=t;
 const LOCK=['best','play','turn','new','first','undo','redo','review','load','cc','li','lines','file'];
-let peer=null,conn=null,me=null,link='';
+let peer=null,conn=null,me=null,link='',over=false,clk=null,last=0,timer=null;
 const lock=on=>LOCK.forEach(id=>{const el=$(id);if(el)el.disabled=on});
 const oTap=tap,oEngine=engineMove,oSuggest=suggest,oGrade=grade;
 engineMove=()=>{if(!me)oEngine()};
 suggest=async()=>{if(!me)await oSuggest()};
 grade=async()=>{if(!me)await oGrade()};
-tap=s=>{if(me&&(!conn||!conn.open))return;const n=hist.length;oTap(s);if(me&&hist.length>n)conn.send({from:lastMove.from,to:lastMove.to,promotion:'q'})};
-function start(){game=new Chess();hist=[];future=[];busy=false;side=me;vs=me;flip=me=='b';lock(true);changed();refresh();
-say(me=='w'?'هاوڕێکەت هات! تۆ سپیت، دەست پێ بکە.':'پەیوەست بوویت! تۆ ڕەشیت.');$('board').scrollIntoView({behavior:'smooth'})}
-function end(){if(!me)return;me=null;vs=null;conn=null;lock(false);refresh();say('پەیوەندی پچڕا. دەتوانیت ئێستا یارییەکە شی بکەیتەوە.')}
+const send=m=>{if(conn&&conn.open)conn.send(m)};
+const other=c=>c=='w'?'b':'w';
+const fmt=ms=>{const t=Math.ceil(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+function show(){if(!clk)return;$('cme').textContent='تۆ '+fmt(clk[me]);$('cop').textContent='هاوڕێ '+fmt(clk[other(me)])}
+function tick(){const now=Date.now(),d=now-last;last=now;if(!me||!clk||over||!hist.length)return;
+if(game.game_over()){over=true;return}
+const t=game.turn();clk[t]=Math.max(0,clk[t]-d);show();
+if(t==me&&!clk[t]){over=true;send({t:'flag'});say('کاتەکەت تەواو بوو. دۆڕایت.')}}
+tap=s=>{if(me){tick();if(!conn||!conn.open||over)return}const n=hist.length;oTap(s);
+if(me&&hist.length>n)send({t:'move',from:lastMove.from,to:lastMove.to,promotion:lastMove.promotion||'q',left:clk&&clk[me]})};
+function start(color,min){me=color;over=false;game=new Chess();hist=[];future=[];busy=false;side=me;vs=me;flip=me=='b';lock(true);changed();refresh();
+clk=min?{w:min*60000,b:min*60000}:null;last=Date.now();clearInterval(timer);timer=setInterval(tick,250);
+$('oclock').hidden=!clk;show();$('ochat').hidden=false;$('olog').textContent='';$('ocolor').disabled=$('otime').disabled=true;
+say(me=='w'?'دەستت پێکرد! تۆ سپیت، دەست پێ بکە.':'دەستت پێکرد! تۆ ڕەشیت.');$('board').scrollIntoView({behavior:'smooth'})}
+function end(){if(!me)return;me=null;vs=null;conn=null;clearInterval(timer);$('ochat').hidden=true;lock(false);refresh();say('پەیوەندی پچڕا. دەتوانیت ئێستا یارییەکە شی بکەیتەوە.')}
+function note(who,text){const p=document.createElement('div');p.dir='auto';p.textContent=who+': '+text;$('olog').appendChild(p);$('olog').scrollTop=1e6}
 function wire(c,color){conn=c;
-c.on('open',()=>{me=color;start()});
-c.on('data',m=>{if(!me||game.turn()==me||!m)return;const before=game.fen(),done=game.move(m);if(!done)return;hist.push(before);future=[];changed();lastMove=done;refresh()});
+c.on('open',()=>{if(!color)return;const min=+$('otime').value;send({t:'start',color:other(color),min});start(color,min)});
+c.on('data',m=>{if(!m)return;
+if(m.t=='start'){if(!color&&!me)start(m.color=='b'?'b':'w',+m.min||0);return}
+if(!me)return;
+if(m.t=='chat')return note('هاوڕێ',String(m.s).slice(0,200));
+if(over)return;
+if(m.t=='flag'){over=true;clk&&(clk[other(me)]=0,show());return say('کاتی هاوڕێکەت تەواو بوو. بردتەوە!')}
+if(m.t!='move'||game.turn()==me)return;
+const before=game.fen(),done=game.move(m);if(!done)return;hist.push(before);future=[];
+if(clk&&typeof m.left=='number'){clk[other(me)]=m.left;last=Date.now();show()}
+changed();lastMove=done;refresh()});
 c.on('close',end)}
+$('oform').onsubmit=e=>{e.preventDefault();const v=$('otext').value.trim();if(!v||!conn||!conn.open)return;send({t:'chat',s:v});note('تۆ',v);$('otext').value=''};
+function revive(){if(peer&&peer.disconnected&&!peer.destroyed)peer.reconnect()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)revive()});
 function open(cb){if(!window.Peer)return say('بەشی ئۆنلاین بار نەبوو. ئینتەرنێت بپشکنە و لاپەڕەکە نوێ بکەرەوە.');
-$('oleave').hidden=false;$('oinvite').disabled=true;peer=new Peer();peer.on('open',cb);
-peer.on('error',()=>{end();say('پەیوەندی نەکرا. «کۆتایی پێبهێنە» دابگرە و لینکێکی نوێ دروست بکە.')})}
+$('oleave').hidden=false;$('oinvite').disabled=true;peer=new Peer();peer.once('open',cb);
+peer.on('disconnected',()=>setTimeout(revive,1500));
+peer.on('error',e=>{if(['network','server-error','socket-error','socket-closed'].includes(e.type))return;end();say('پەیوەندی نەکرا. «کۆتایی پێبهێنە» دابگرە و لینکێکی نوێ دروست بکە.')})}
 async function share(){try{if(navigator.share)await navigator.share({url:link});else{await navigator.clipboard.writeText(link);say('لینکەکە کۆپی کرا.')}}catch(e){say(link)}}
 $('oinvite').onclick=()=>{if(link)return share();open(id=>{link=location.origin+location.pathname+'?room='+id;$('oinvite').disabled=false;$('oinvite').textContent='ناردنی لینک';
 say('دوگمەکە دابگرە، لینکەکە بنێرە و چاوەڕێ بە. ئەم لاپەڕەیە دامەخە.');
-peer.on('connection',c=>{if(conn)return c.on('open',()=>c.close());wire(c,'w')})})};
+peer.on('connection',c=>{if(conn)return c.on('open',()=>c.close());const v=$('ocolor').value;wire(c,v=='r'?(Math.random()<.5?'w':'b'):v)})})};
 $('oleave').onclick=()=>{location.href=location.pathname};
-if(room){$('online').open=true;say('پەیوەست دەبیت…');open(()=>wire(peer.connect(room,{reliable:true}),'b'))}}
+if(room){$('ocolor').disabled=$('otime').disabled=true;$('online').open=true;say('پەیوەست دەبیت…');open(()=>wire(peer.connect(room,{reliable:true}),null))}}
 </script>
 </body>
 </html>
