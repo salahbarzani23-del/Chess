@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>شەتڕەنج سکان</title>
+<meta name="claude:search" content="بەرنامەی شەتڕەنج بە کوردی: وێنەی تەختە سکان بکە، باشترین جوڵە ببینە، دژی کۆمپیوتەر یاری بکە. A chess position scanner and analysis board with AI explanations.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#141a24;--card:#1f2836;--ink:#eef2f8;--acc:#f0b44c}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;padding:12px;max-width:460px;margin-inline:auto}
+button,label.btn{font:inherit;font-weight:700;border:0;border-radius:10px;background:var(--card);color:var(--ink);padding:11px 8px;text-align:center}
+button.main,label.btn{background:var(--acc);color:#221804}
+button:disabled{opacity:.45}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#141a24">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+<meta name="description" content="شەتڕەنج بە کوردی: تەختە سکان بکە، باشترین جوڵە ببینە و دژی کۆمپیوتەر یاری بکە. وەک ئەپ دایبمەزرێنە.">
+</head>
+<body>
+<style>
+h1{font-size:1.4rem;margin:0 0 10px;text-align:center}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:8px 0}
+#board{direction:ltr;display:grid;grid-template-columns:repeat(8,1fr);border-radius:6px;overflow:hidden;box-shadow:0 8px 24px #0009}
+#board div{position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#ecebd3;min-width:0}
+#board img{width:96%;height:96%;pointer-events:none}
+#board i{position:absolute;font:700 10px system-ui;color:#5d7f4a;pointer-events:none}#board .rk{left:2px;top:1px}#board .fl{right:2px;bottom:1px}#board div.d i{color:#ecebd3}
+#board div.d{background:#6f925a}
+.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 3px #000}
+.k{color:#111}
+#board div.sel,#board div.last{background:#f3ee7a}#board div.d.sel,#board div.d.last{background:#b9c545}
+#board div.to::after{content:'';position:absolute;width:30%;height:30%;border-radius:50%;background:#0004}
+#board div.to.cap::after{width:88%;height:88%;background:none;border:4px solid #0004;box-sizing:border-box}
+#board div.hint,#board div.d.hint{background:#f0a63c}
+#pal{direction:ltr;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0}
+#pal[hidden]{display:none}
+#pal button{font-size:1.3rem;padding:2px 0;background:#6f925a;min-width:0}
+#pal button.on{outline:3px solid #2f9bff}
+#status{font-weight:700;text-align:center;margin:8px 0;min-height:1.4em}
+#explain{background:var(--card);border-radius:10px;padding:12px;line-height:1.8;white-space:pre-wrap}
+#explain:empty{display:none}
+#elobox{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;align-items:center;text-align:center}
+#elobox button{font-size:1.4rem}
+#elo{width:100%;accent-color:var(--acc)}
+#wrap{position:relative;direction:ltr}#arrow{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#ytbox iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px;margin-top:8px}#music input{box-sizing:border-box;width:100%;font:inherit;margin-bottom:8px;padding:8px;border-radius:8px;border:1px solid #56627a;background:var(--bg);color:var(--ink)}#music button{width:100%}
+#music,#acc{background:var(--card);border-radius:10px;padding:12px;margin:8px 0}#acc input,#acc textarea{box-sizing:border-box;width:100%;font:inherit;margin-bottom:8px;border-radius:8px;border:1px solid #56627a;background:var(--bg);color:var(--ink);padding:8px}#acc button{width:100%}
+#grade{text-align:center;font-weight:800;min-height:1.6em;margin-bottom:6px}#board b,#grade em{direction:ltr;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font:900 11px system-ui;box-shadow:0 1px 4px #0008}#board b{position:absolute;top:1px;right:1px;width:42%;aspect-ratio:1;border:1.5px solid #fff;z-index:1;pointer-events:none}#grade em{width:24px;height:24px;vertical-align:middle}
+</style>
+<button id="inst" class="main" style="display:block;width:100%;margin:0 0 10px">📲 دامەزراندنی ئەپ</button>
+<script>
+{const b=document.getElementById('inst');let p;
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)b.style.display='none';
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();p=e});
+addEventListener('appinstalled',()=>b.style.display='none');
+b.onclick=()=>{if(p){p.prompt();p=null}else alert('ئایفۆن: لە Safari دوگمەی Share پاشان Add to Home Screen\nئەندرۆید: لە Chrome سێ خاڵەکە ⋮ پاشان Install app')}}
+</script>
+<h1>♞ شەتڕەنج سکان</h1>
+<div class="row" hidden style="display:none"><label class="btn" id="scanl">📷 وێنەی تەختە هەڵبژێرە<input type="file" id="file" accept="image/*" hidden></label></div>
+<div id="status"></div>
+<div id="grade"></div><div id="wrap"><div id="board"></div><svg id="arrow" viewBox="0 0 8 8"></svg></div>
+<div class="row"><button class="main" id="best">باشترین جوڵە</button><button id="play">دژی من یاری بکە</button></div>
+<div id="elobox"><button id="eminus" aria-label="کەمکردن">−</button><div><div>ئاستی کۆمپیوتەر (ELO): <b id="elov"></b></div><input type="range" id="elo" min="400" max="3200" step="100" dir="ltr" aria-label="ELO"></div><button id="eplus" aria-label="زیادکردن">+</button></div>
+<div id="engine" style="text-align:center;margin-top:6px;opacity:.8"></div>
+<div class="row"><button id="turn"></button><button id="flip">هەڵگەڕاندنەوە</button></div>
+<div class="row"><button id="lines"></button><button id="new">نوێ</button></div>
+<div class="row" dir="ltr"><button id="first">⏮ سەرەتا</button><button id="undo">◀ دواوە</button><button id="redo">پێشەوە ▶</button></div>
+<div class="row"><button id="review">📊 شیکردنەوەی یاری</button></div>
+<details id="online"><summary>👥 یاری لەگەڵ هاوڕێ</summary>
+<div class="row"><button class="main" id="oinvite">لینک دروست بکە و بینێرە</button><button id="oleave" hidden>کۆتایی پێبهێنە</button></div>
+<div id="omsg" style="text-align:center;margin:8px 0;overflow-wrap:anywhere"></div></details>
+<details id="music"><summary>🎵 گۆرانی YouTube</summary>
+<input id="ytq" type="search" enterkeyhint="search" placeholder="ناوی گۆرانی بنووسە" autocomplete="off" style="margin-top:10px">
+<button class="main" id="ytfind">🔍 بگەڕێ</button>
+<div id="ytres"></div>
+<p>یان لینکی YouTube دابنێ:</p>
+<input id="ytlink" dir="ltr" placeholder="لینکی YouTube" autocomplete="off" style="margin-top:10px">
+<button class="main" id="ytplay">لێیبدە</button><div id="ytbox"></div></details>
+<details id="acc" open><summary>👤 یارییەکانم (Chess.com / Lichess)</summary>
+<p>تەنها ناوی هەژمارت بنووسە. وشەی نهێنی پێویست نییە.</p>
+<input id="user" placeholder="ناوی هەژمارت" dir="ltr" autocomplete="off">
+<div class="row"><button id="cc">Chess.com</button><button id="li">Lichess</button></div><div id="games"></div>
+<p>یان PGN دابنێ:</p>
+<textarea id="pgn" rows="5" placeholder="PGN" dir="ltr"></textarea>
+<button class="main" id="load">هەڵسەنگاندنی یاری</button></details>
+<div id="explain" dir="auto"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+if(!window.Chess){$('status').textContent='بار نەبوو، لاپەڕەکە نوێ بکەرەوە'}
+const GL={p:'♟\uFE0E',n:'♞\uFE0E',b:'♝\uFE0E',r:'♜\uFE0E',q:'♛\uFE0E',k:'♚\uFE0E'},START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+let game=new Chess(),hist=[],flip=false,sel=null,hint=[],future=[],vs=null,busy=false,ai=null,ver=0;
+const sq=(r,f)=>'abcdefgh'[f]+(8-r);
+function status(t){$('status').textContent=t||(game.in_checkmate()?'کش مات! '+(game.turn()=='w'?'ڕەش':'سپی')+' بردیەوە':game.in_draw()||game.in_stalemate()?'یەکسان':(game.turn()=='w'?'نۆرەی سپی':'نۆرەی ڕەش')+(game.in_check()?' — کش!':''))}
+const BASE='<path d="M11 39.5q0-4 4-4.5h15q4 .5 4 4.5z"/><path d="M13.5 35q0-2.5 2.5-3h13q2.5.5 2.5 3z"/>';
+const SHAPE={
+p:'<path d="M16 32c.5-6 3.500-8 4.5-13h4c1 5 4 7 4.500 13z"/><ellipse cx="22.500" cy="19" rx="6" ry="2"/><circle cx="22.500" cy="12.500" r="6"/>',
+r:'<path d="M15.500 32l1.500-16h11l1.500 16z"/><path d="M12.500 17V7.500h4.500v3h3.500v-3h4v3h3.500v-3h4.500V17l-2.500 2h-15z"/>',
+n:'<path d="M15 32c0-6 7-9 7.500-13-3 2-5 3.500-7.500 4.500-2.500 2-6 .5-5.500-2.500 2-3 5-6 7-9.500l2-3 .5-4 3.500 3.500c8 .500 12 8 11.500 15-.3 4-1.5 6-1.5 9z"/><circle class="e" cx="19.500" cy="13" r="1.4"/><path class="l" d="M26 11c4 3 5 9 3.500 15"/>',
+b:'<path d="M16.500 32c1-4 2.500-5 3-7h6c.5 2 2 3 3 7z"/><path d="M22.500 8c6 5 8.500 9 7 13-1 3-3 4-3 4h-8s-2-1-3-4c-1.500-4 1-8 7-13z"/><circle cx="22.500" cy="6.500" r="2.500"/><path class="l" d="M25.500 12l-5 7"/>',
+q:'<path d="M15 32l-5-20 7 9 1.500-13 4 12.500 4-12.500L28 21l7-9-5 20z"/><circle cx="10" cy="11" r="2.300"/><circle cx="18.500" cy="7" r="2.300"/><circle cx="26.500" cy="7" r="2.300"/><circle cx="35" cy="11" r="2.300"/><path class="l" d="M15.500 28.500h14"/>',
+k:'<path d="M21 3.500h3V7h3.500v3H24v5h-3v-5h-3.500V7H21z"/><path d="M15 32c-7-8-7-17 0-17 4 0 6.500 2.500 7.500 5 1-2.500 3.500-5 7.500-5 7 0 7 9 0 17z"/><path class="l" d="M15.500 28.500h14"/>'};
+const IMG={};for(const c of 'wb')for(const t in SHAPE){const w=c=='w',svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45" width="180" height="180"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="10" x2="36" y1="0" y2="0"><stop offset="0" stop-color="'+(w?'#fffdf7':'#6b6662')+'"/><stop offset=".45" stop-color="'+(w?'#f4ead6':'#3d3936')+'"/><stop offset="1" stop-color="'+(w?'#c4b091':'#171514')+'"/></linearGradient></defs><style>path,circle,ellipse{fill:url(#g);stroke:'+(w?'#4a3d2c':'#0b0a09')+';stroke-width:1.1;stroke-linejoin:round}.l{fill:none;stroke:'+(w?'#8a7658':'#a59e97')+';stroke-linecap:round}.e{fill:'+(w?'#4a3d2c':'#d8d2cb')+';stroke:none}</style><ellipse cx="23" cy="40" rx="13" ry="2.500" style="fill:#0004;stroke:none"/>'+SHAPE[t]+BASE+'</svg>';IMG[c+t]='data:image/svg+xml,'+encodeURIComponent(svg)}
+function draw(){const last=lastMove?[lastMove.from,lastMove.to]:[],b=game.board(),B=$('board');B.textContent='';const tos=sel?game.moves({square:sel,verbose:true}).map(m=>m.to):[];
+for(let i=0;i<64;i++){const j=flip?63-i:i,r=j>>3,f=j%8,s=sq(r,f),p=b[r][f],d=document.createElement('div');
+if((r+f)%2)d.className='d';if(s==sel)d.classList.add('sel');if(tos.includes(s))d.classList.add('to');if(hint.includes(s))d.classList.add('hint');
+if(p){const g=document.createElement('img');g.src=IMG[p.color+p.type];g.alt=p.color+p.type;g.draggable=false;d.append(g);if(tos.includes(s))d.classList.add('cap')}
+if(i%8==0){const c=document.createElement('i');c.className='rk';c.textContent=s[1];d.append(c)}if(i>=56){const c=document.createElement('i');c.className='fl';c.textContent=s[0];d.append(c)}
+if(last.includes(s))d.classList.add('last');if(badge&&badge.sq==s){const q=document.createElement('b');q.textContent=badge.icon;q.style.background=badge.color;d.append(q)}d.onclick=()=>tap(s);B.append(d)}
+drawArrow();
+$('turn').textContent=game.turn()=='w'?'نۆرە: سپی':'نۆرە: ڕەش'}
+let badge=null;const evals=new Map();
+function evalFen(f){if(!evals.has(f)){const c=new Chess(f);const job=c.game_over()?Promise.resolve({val:c.in_checkmate()?-100000:0}):sfMove(f,20,500).then(r=>{if(!r)evals.delete(f);return r});evals.set(f,job)}return evals.get(f)}
+async function grade(){if(!hist.length)return;const all=[...hist,game.fen()];let i=hist.length-1;if(vs&&all[i].split(' ')[1]!=vs&&i>0)i--;
+const c=new Chess(all[i]),m=c.moves({verbose:true}).find(m=>{c.move(m);const same=c.fen().split(' ')[0]==all[i+1].split(' ')[0];c.undo();return same});if(!m)return;
+const v=ver,[a,b]=await Promise.all([evalFen(all[i]),evalFen(all[i+1])]);if(v!=ver||!a||!b)return;
+const cap=x=>Math.max(-1500,Math.min(1500,x)),loss=cap(a.val)+cap(b.val),isBest=a.from==m.from&&a.to==m.to;
+const[icon,color,name]=isBest?['★','#81b64c','باشترین جوڵە']:loss<20?['!','#5c8bb0','زۆر باش']:loss<50?['✓','#77a35c','باش']:loss<120?['?!','#e8b63a','ناتەواو']:loss<300?['?','#e6892c','هەڵە']:['??','#d9362f','هەڵەی گەورە'];
+let text=m.san+' — '+name;if(loss>=120&&a.from){const best=c.move({from:a.from,to:a.to,promotion:a.promotion});if(best){text+=' (باشتر: '+best.san+')';c.undo()}}
+badge={sq:m.to,icon,color};draw();const g=$('grade'),tag=document.createElement('em');tag.textContent=icon;tag.style.background=color;g.textContent=text+' ';g.prepend(tag,' ')}
+function refresh(t){draw();status(t);suggest();grade()}
+let arrow=null,lines=true,asked=-1;try{lines=localStorage.getItem('lines')!='0'}catch(e){}
+function drawArrow(){const A=$('arrow');if(!arrow){A.innerHTML='';return}
+const xy=s=>{let x='abcdefgh'.indexOf(s[0])+.5,y=8-s[1]+.5;return flip?[8-x,8-y]:[x,y]},[x1,y1]=xy(arrow[0]),[x2,y2]=xy(arrow[1]),g=Math.atan2(y2-y1,x2-x1),at=(d,o)=>(x2-d*Math.cos(g)-o*Math.sin(g))+','+(y2-d*Math.sin(g)+o*Math.cos(g));
+A.innerHTML='<g fill="#1976e8" opacity=".8"><polygon points="'+[(x1-.09*Math.sin(g))+','+(y1+.09*Math.cos(g)),at(.42,.09),at(.45,.27),at(0,0),at(.45,-.27),at(.42,-.09),(x1+.09*Math.sin(g))+','+(y1-.09*Math.cos(g))].join(' ')+'"/></g>'}
+async function suggest(){if(!lines||!vs||busy||game.turn()!=vs||game.game_over()||arrow||asked==ver)return;const v=ver;asked=v;
+let m=await sfMove(game.fen(),20,elo>3000?3000+(elo-3000)*35:1000,()=>v==ver);if(v!=ver||!lines||!vs){if(asked==v)asked=-1;return}if(!m)m=bestMove(1500).m;arrow=[m.from,m.to];drawArrow()}
+function showLines(){$('lines').textContent=lines?'هێڵ: کراوە':'هێڵ: داخراو'}
+let lastMove=null;
+function changed(){badge=null;$('grade').textContent='';if(hinting&&sfW){hinting=false;sfW.postMessage('stop')}arrow=null;lastMove=null;ver++;sel=null;hint=[];$('explain').textContent=''}
+function fenFrom(place,turn){const c=new Chess(START);c.clear();const rows=place.split('/');if(rows.length!=8)return null;
+for(let r=0;r<8;r++){let f=0;for(const ch of rows[r]){if(/[1-8]/.test(ch))f+=+ch;else{if(f>7||!c.put({type:ch.toLowerCase(),color:ch==ch.toLowerCase()?'b':'w'},sq(r,f)))return null;f++}}if(f!=8)return null}
+const at=(s,t,col)=>{const p=c.get(s);return p&&p.type==t&&p.color==col};let ca='';
+if(at('e1','k','w'))ca+=(at('h1','r','w')?'K':'')+(at('a1','r','w')?'Q':'');if(at('e8','k','b'))ca+=(at('h8','r','b')?'k':'')+(at('a8','r','b')?'q':'');
+return c.fen().split(' ')[0]+' '+turn+' '+(ca||'-')+' - 0 1'}
+function problem(){const pl=game.fen().split(' ')[0];if((pl.match(/K/g)||[]).length!=1||(pl.match(/k/g)||[]).length!=1)return 'دەبێت هەر لایەک تەنها یەک پاشای هەبێت';
+const rows=pl.split('/');if(/p/i.test(rows[0]+rows[7]))return 'سەرباز لە ڕیزی یەکەم یان کۆتایی هەڵەیە';
+const t=game.turn(),o=new Chess(game.fen().replace(/ [wb] \S+ \S+/,' '+(t=='w'?'b':'w')+' - -'));return o.in_check()?'پاشای لای بەرامبەر لە کشدایە، «نۆرە» بگۆڕە':null}
+function setFen(f){if(f){game.load(f);changed()}}
+function tap(s){if(busy)return;
+if(vs&&game.turn()!=vs)return;
+const bad=problem();if(bad)return refresh(bad);
+if(sel){const before=game.fen(),m=game.move({from:sel,to:s,promotion:'q'});if(m){hist.push(before);future=[];changed();lastMove=m;refresh();if(vs&&game.turn()!=vs)engineMove();return}}
+const p=game.get(s);sel=p&&p.color==game.turn()?s:null;draw()}
+const VAL={p:100,n:320,b:330,r:500,q:900,k:0};
+function evalPos(g){let s=0;const b=g.board();for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=b[r][f];if(!p)continue;
+const c=3.5-Math.max(Math.abs(r-3.5),Math.abs(f-3.5)),adv=p.color=='w'?6-r:r-1;
+let v=VAL[p.type];if(p.type=='p')v+=adv*8+c*6;else if(p.type=='n'||p.type=='b')v+=c*12;else if(p.type=='q')v+=c*3;else if(p.type=='k')v-=c*10;
+s+=p.color==g.turn()?v:-v}return s}
+const order=ms=>ms.sort((a,b)=>score(b)-score(a)),score=m=>(m.captured?10*VAL[m.captured]-VAL[m.piece]+1000:0)+(m.promotion?900:0)+(m.san.includes('+')?50:0);
+let dead=0;
+function search(g,d,a,b,ply){if(Date.now()>dead)throw 'time';
+let ms=g.moves({verbose:true});if(!ms.length)return g.in_check()?-100000+ply:0;
+if(ply&&(g.insufficient_material()||g.in_threefold_repetition()))return 0;
+if(d<=0){const st=evalPos(g);if(st>=b)return st;a=Math.max(a,st);ms=ms.filter(m=>m.captured||m.promotion);if(d<-3)return a}
+for(const m of order(ms)){g.move(m);let v;try{v=-search(g,d-1,-b,-a,ply+1)}finally{g.undo()}if(v>=b)return v;a=Math.max(a,v)}return a}
+function bestMove(ms){const g=new Chess(game.fen());dead=Date.now()+ms;let root=order(g.moves({verbose:true})),best=root[0],val=0,depth=0;
+try{for(let d=1;d<=6;d++){let a=-1e9,top=null;for(const m of root){g.move(m);let v;try{v=-search(g,d-1,-1e9,-a,1)}finally{g.undo()}if(v>a){a=v;top=m}}best=top;val=a;depth=d;root=[top,...root.filter(m=>m!==top)];if(a>90000)break}}catch(e){if(e!=='time')throw e}
+return{m:best,val,depth}}
+let elo=1000;try{elo=+localStorage.getItem('elo')||1000}catch(e){}
+function setElo(v){elo=Math.max(400,Math.min(3200,+v||1000));$('elo').value=elo;$('elov').textContent=elo;try{localStorage.setItem('elo',elo)}catch(e){}$('engine').textContent='بزوێنەر: '+(elo>=1500?'Stockfish 10':'بزوێنەری بچووک')}
+setElo(elo);$('elo').oninput=e=>setElo(e.target.value);$('eminus').onclick=()=>setElo(elo-100);$('eplus').onclick=()=>setElo(elo+100);
+function pick(){if(elo>=1800)return bestMove(3000).m;const g=new Chess(game.fen()),ms=order(g.moves({verbose:true}));
+if(Math.random()<(900-elo)/1000)return ms[Math.random()*ms.length|0];
+const depth=elo<900?1:elo<1500?2:3,noise=(1800-elo)*.3;dead=Date.now()+6000;let top=null,hi=-1e9;
+try{for(const m of ms){g.move(m);let v;try{v=-search(g,depth-1,-1e9,1e9,1)}finally{g.undo()}v+=(Math.random()-.5)*2*noise;if(v>hi){hi=v;top=m}}}catch(e){if(e!=='time')throw e}
+return top||ms[0]}
+const SF='https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
+let sfReady=null,sfLine=()=>{},sfQueue=Promise.resolve(),sfW=null;
+function sfLoad(){return sfReady||(sfReady=new Promise(res=>{const fail=()=>{clearTimeout(t);sfW&&sfW.terminate();sfW=null;sfReady=null;res(false)},t=setTimeout(fail,20000);
+try{sfW=new Worker(URL.createObjectURL(new Blob(['importScripts("'+SF+'")'],{type:'text/javascript'})));sfW.onerror=fail;
+sfW.onmessage=e=>{const l=String(e.data);if(l=='uciok'){clearTimeout(t);res(true)}else sfLine(l)};sfW.postMessage('uci')}catch(e){fail()}}))}
+let hinting=false;
+function sfMove(fen,skill,ms,live){const job=sfQueue.then(async()=>{if(!await sfLoad()||(live&&!live()))return null;hinting=!!live;return new Promise(res=>{let val=0,depth=0;
+const t=setTimeout(()=>{sfW.terminate();sfW=null;sfReady=null;res(null)},ms+8000);
+sfLine=l=>{const i=l.match(/ depth (\d+) .*score (cp|mate) (-?\d+)/);if(i){depth=+i[1];val=i[2]=='cp'?+i[3]:(+i[3]>0?100000:-100000)}
+const b=l.match(/^bestmove ([a-h][1-8])([a-h][1-8])([qrbn])?/);if(b){clearTimeout(t);hinting=false;res({from:b[1],to:b[2],promotion:b[3]||'q',val,depth})}};
+sfW.postMessage('setoption name Skill Level value '+skill);sfW.postMessage('position fen '+fen);sfW.postMessage('go movetime '+ms)})});
+sfQueue=job.catch(()=>null);return job}
+function engineMove(){busy=true;status('کۆمپیوتەر بیر دەکاتەوە…');const v=ver;setTimeout(async()=>{let m=null,weak=false;
+if(v==ver&&!game.game_over()){if(elo>=1500){const k=(elo-1500)/1500;m=await sfMove(game.fen(),Math.min(20,Math.round(k*20)),elo>3000?3000+(elo-3000)*35:Math.round(200+k*2800));weak=!m}if(!m&&v==ver&&elo>=1500)$('engine').textContent='بزوێنەر: بزوێنەری بچووک (Stockfish بار نەبوو)';else if(m&&v==ver)$('engine').textContent='بزوێنەر: Stockfish 10 ✓';if(!m&&v==ver)m=elo>=1500?bestMove(3000).m:pick()}
+busy=false;if(v!=ver||!m||game.game_over())return refresh();const before=game.fen(),done=game.move({from:m.from,to:m.to,promotion:m.promotion||'q'});if(!done)return refresh();hist.push(before);future=[];changed();lastMove=done;refresh(weak?'Stockfish بار نەبوو، بزوێنەری بچووک یاری کرد':'')},60)}
+$('best').onclick=()=>{if(busy)return;const bad=problem();if(bad)return refresh(bad);if(game.game_over())return refresh();busy=true;status('شیکردنەوە…');const v=ver;
+setTimeout(async()=>{if(v!=ver){busy=false;return refresh()}let r=null;const f=await sfMove(game.fen(),20,2500);
+if(v!=ver){busy=false;return refresh()}
+if(f){const c=new Chess(game.fen()),m=c.move({from:f.from,to:f.to,promotion:f.promotion});if(m)r={m,val:f.val,depth:f.depth}}
+r=r||bestMove(3500);busy=false;hint=[r.m.from,r.m.to];arrow=[r.m.from,r.m.to];sel=null;
+const me=r.val>90000?'کش ماتی هەیە':(r.val>=0?'+':'')+(r.val/100).toFixed(1);refresh('باشترین: '+r.m.from+' ← '+r.m.to+' ('+me+')');
+if(!ai){return}$('explain').textContent='Claude ڕوونکردنەوە دەنووسێت…';
+try{await ai(`You are a chess coach. FEN: ${game.fen()}. A chess engine (depth ${r.depth}) suggests ${r.m.san} (${r.m.from}-${r.m.to}). Legal moves: ${game.moves().join(' ')}. In Central Kurdish (Sorani), explain in at most 4 short sentences why this move is good and what to watch out for. If you think it is a mistake, say so honestly. Plain text.`,{onText:({text})=>{if(v==ver)$('explain').textContent=text},cache:false})}
+catch(e){if(v==ver)$('explain').textContent=e.code=='rate_limited'?'سنووری Claude پڕ بووە، دواتر تاقی بکەرەوە.':'ڕوونکردنەوە بەردەست نییە.'}},60)};
+$('play').onclick=()=>{if(busy)return;if(vs){vs=null;arrow=null;drawArrow();$('play').textContent='دژی من یاری بکە';return}const bad=problem();if(bad)return refresh(bad);vs=flip?'b':'w';side=vs;$('play').textContent='وەستاندنی یاری';changed();if(game.turn()!=vs&&!game.game_over())engineMove();else refresh('تۆ دەست پێ بکە')};
+$('turn').onclick=()=>{if(busy)return;setFen(fenFrom(game.fen().split(' ')[0],game.turn()=='w'?'b':'w'));hist=[];future=[];vs=null;arrow=null;$('play').textContent='دژی من یاری بکە';refresh()};
+$('lines').onclick=()=>{lines=!lines;try{localStorage.setItem('lines',lines?'1':'0')}catch(e){}arrow=null;asked=-1;showLines();drawArrow();suggest()};showLines();
+$('flip').onclick=()=>{flip=!flip;draw()};
+function nav(from,to){if(busy||!from.length)return;to.push(game.fen());setFen(from.pop());refresh()}
+$('first').onclick=()=>{if(busy||!hist.length)return;const f=[...hist,game.fen(),...future.slice().reverse()];hist=[];future=f.slice(1).reverse();setFen(f[0]);refresh()};
+$('undo').onclick=()=>nav(hist,future);$('redo').onclick=()=>nav(future,hist);
+$('new').onclick=()=>{side=null;busy=false;game=new Chess();hist=[];future=[];vs=null;flip=false;$('play').textContent='دژی من یاری بکە';changed();refresh()};
+async function shrink(file){const img=await createImageBitmap(file),k=Math.min(1,1500/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.9))}
+$('file').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file||busy)return;if(!ai)return status('سکان لێرە بەردەست نییە');
+busy=true;status('Claude وێنەکە دەخوێنێتەوە…');const v=ver;
+try{const d=await ai.json('The image shows a chess board (screenshot, book diagram or photo). Read every square carefully, rank by rank. Use coordinates, piece colours and pawn direction to work out which side is at the bottom, and give the placement in standard FEN order (rank 8 first, files a to h). Reply with only JSON: {"found":true,"placement":"<FEN piece placement field>","turn":"w" or "b" (your best guess, "w" if unknown)}. If there is no chess board, {"found":false}.',{images:[await shrink(file)],modelTier:'complex',cache:false});
+busy=false;if(v!=ver)return refresh();const f=d.found&&fenFrom(String(d.placement),'w');if(!f)return status('تەختەکە بە دروستی نەخوێنرایەوە، وێنەیەکی ڕوونتر هەڵبژێرە');
+side=null;setFen(f);hist=[];future=[];vs=null;arrow=null;$('play').textContent='دژی من یاری بکە';refresh(problem()||'خوێنرایەوە. بەراوردی بکە لەگەڵ وێنەکە')}
+catch(err){busy=false;status(err.code=='rate_limited'?'سنووری Claude پڕ بووە، دواتر تاقی بکەرەوە':'سکان سەرکەوتوو نەبوو، دووبارە تاقی بکەرەوە')}};
+let side=null;
+$('review').onclick=async()=>{if(busy)return;const all=[...hist,game.fen(),...future.slice().reverse()];if(all.length<2)return status('هێشتا هیچ جوڵەیەک نەکراوە');
+if(vs&&!new Chess(all[all.length-1]).game_over())return status('سەرەتا یارییەکە تەواو بکە یان بیوەستێنە');
+busy=true;changed();draw();const v=ver,out=$('explain'),res=[];
+for(let i=0;i<all.length;i++){status('شیکردنەوە… '+(i+1)+' / '+all.length);const c=new Chess(all[i]);
+if(c.game_over()){res.push({val:c.in_checkmate()?-100000:0});continue}
+const r=await sfMove(all[i],20,600);if(v!=ver){busy=false;return refresh()}
+if(!r){busy=false;return status('Stockfish بار نەبوو، دووبارە تاقی بکەرەوە')}res.push(r)}
+const cap=x=>Math.max(-1500,Math.min(1500,x)),bad=[];let count=0;
+for(let i=0;i+1<all.length;i++){const c=new Chess(all[i]);if(side&&c.turn()!=side)continue;
+const played=c.moves({verbose:true}).find(m=>{c.move(m);const same=c.fen().split(' ')[0]==all[i+1].split(' ')[0];c.undo();return same});if(!played)continue;
+count++;const loss=cap(res[i].val)+cap(res[i+1].val),b=res[i].from&&c.move({from:res[i].from,to:res[i].to,promotion:res[i].promotion});
+if(loss>=120&&b&&b.san!=played.san)bad.push({n:+all[i].split(' ')[5],color:c.turn()=='w'?'b':'w',played:played.san,best:b.san,loss,fen:all[i]})}
+busy=false;refresh();
+if(!bad.length){out.textContent='لە '+count+' جوڵەدا هیچ هەڵەیەکی گەورە نەدۆزرایەوە 👏';return}
+const top=bad.sort((a,b)=>b.loss-a.loss).slice(0,3),list='هەڵە گەورەکان ('+bad.length+' لە '+count+' جوڵە):\n'+top.map(x=>(x.loss>=300?'❌':'⚠️')+' جوڵەی '+x.n+': '+x.played+' ← باشتر: '+x.best).join('\n');
+out.textContent=list;if(!ai)return;
+try{await ai('You are a friendly chess coach. These are the biggest mistakes a player made in a finished game, found by Stockfish: '+top.map(x=>`move ${x.n}, FEN ${x.fen}, played ${x.played}, better ${x.best}, lost ${(x.loss/100).toFixed(1)} pawns`).join('; ')+'. In Central Kurdish (Sorani), explain each mistake in 1-2 sentences, then give one thing to practise. Plain text.',{onText:({text})=>{if(v==ver)out.textContent=list+'\n\n'+text},cache:false})}
+catch(e){if(v==ver)out.textContent=list+'\n\nڕوونکردنەوەی Claude بەردەست نییە.'}};
+function parsePgn(text){const h={},body=text.replace(/\[\s*(\w+)\s+["“”]([^"“”]*)["“”]\s*\]/g,(m,k,v)=>{h[k]=v;return ' '}).replace(/\{[^}]*\}/g,' ').replace(/\$\d+/g,' ');
+let t=body,prev;do{prev=t;t=t.replace(/\([^()]*\)/g,' ')}while(t!=prev);
+t=t.replace(/\d+\s*\.+/g,' ').replace(/0-0-0/g,'O-O-O').replace(/0-0/g,'O-O');
+const moves=[];for(const w of t.split(/\s+/)){if(!w)continue;if(/^(1-0|0-1|1\/2-1\/2|\*)$/.test(w)){h.Result=h.Result||w;break}moves.push(w.replace(/[!?]+$/,''))}
+return{h,moves}}
+function replay(text){const{h,moves}=parsePgn(text),c=h.FEN?new Chess(h.FEN):new Chess(),past=[];
+for(const m of moves){const f=c.fen();if(!c.move(m,{sloppy:true}))return{h,bad:m};past.push(f)}return{h,c,past}}
+function ytSrc(t){const v=t.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/),l=t.match(/[?&]list=([\w-]+)/);
+if(v)return 'https://www.youtube.com/embed/'+v[1]+'?autoplay=1&playsinline=1'+(l?'&list='+l[1]:'');return l?'https://www.youtube.com/embed/videoseries?autoplay=1&list='+l[1]:null}
+function ytLoad(){const src=ytSrc($('ytlink').value.trim());if(!src)return status('لینکی YouTube دروست نییە');const f=document.createElement('iframe');f.src=src;f.allow='autoplay; encrypted-media; picture-in-picture';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';$('ytbox').replaceChildren(f);try{localStorage.setItem('yt',$('ytlink').value.trim())}catch(e){}status()}
+$('ytplay').onclick=ytLoad;try{$('ytlink').value=localStorage.getItem('yt')||''}catch(e){}
+try{$('user').value=localStorage.getItem('user')||''}catch(e){}
+$('load').onclick=()=>{if(busy)return;const{h,c,past,bad}=replay($('pgn').value);
+if(bad)return status('ئەم جوڵەیە نەخوێنرایەوە: '+bad);if(!past.length)return status('هیچ جوڵەیەک لە دەقەکەدا نەدۆزرایەوە');
+if(!/^(1-0|0-1|1\/2-1\/2)$/.test(h.Result||''))return status('تەنها یاری تەواوبوو هەڵدەسەنگێنرێت');
+const name=$('user').value.trim().toLowerCase();try{localStorage.setItem('user',$('user').value.trim())}catch(e){}
+game=c;hist=past;future=[];vs=null;side=name&&(h.White||'').toLowerCase()==name?'w':name&&(h.Black||'').toLowerCase()==name?'b':null;flip=side=='b';
+$('play').textContent='دژی من یاری بکە';changed();refresh();$('board').scrollIntoView();$('review').click()};
+function showGames(list){const box=$('games');box.textContent='';if(!list.length)return status('هیچ یارییەک نەدۆزرایەوە');
+for(const g of list){const t=parsePgn(g).h,b=document.createElement('button');b.dir='ltr';b.style.marginBottom='6px';
+b.textContent=(t.White||'?')+' – '+(t.Black||'?')+'  '+(t.Result||'')+'  '+(t.UTCDate||t.Date||'');b.onclick=()=>{$('pgn').value=g;$('load').click();$('board').scrollIntoView({behavior:'smooth'})};box.append(b)}
+status('یارییەک هەڵبژێرە')}
+async function get(url,opt){const r=await fetch(url,opt);if(!r.ok)throw r.status;return r}
+async function fetchGames(site){const u=$('user').value.trim();if(!u)return status('ناوی هەژمارت بنووسە');status('یارییەکان دەهێنرێن…');$('games').textContent='';
+try{let list=[];if(site=='cc'){const a=(await(await get('https://api.chess.com/pub/player/'+encodeURIComponent(u.toLowerCase())+'/games/archives')).json()).archives;
+for(let i=a.length-1;i>=0&&i>=a.length-3&&list.length<15;i--){const m=(await(await get(a[i])).json()).games.filter(g=>g.rules=='chess'&&g.pgn).map(g=>g.pgn).reverse();list=list.concat(m)}}
+else{const t=await(await get('https://lichess.org/api/games/user/'+encodeURIComponent(u)+'?max=15&finished=true&perfType=bullet,blitz,rapid,classical,correspondence',{headers:{Accept:'application/x-chess-pgn'}})).text();list=t.split(/\n\n(?=\[Event )/).filter(x=>x.trim())}
+showGames(list.slice(0,15))}catch(e){status(e===404?'ئەم هەژمارە نەدۆزرایەوە':'نەتوانرا یارییەکان بهێنرێن، ئینتەرنێتەکەت بپشکنە')}}
+$('cc').onclick=()=>fetchGames('cc');$('li').onclick=()=>fetchGames('li');
+function boot(d){if(d&&d.fen){game.load(d.fen);hist=d.hist||[];future=d.future||[];flip=d.flip;side=d.side||null}refresh()}
+window.claude?.hot?.snapshot(()=>({fen:game.fen(),hist,future,flip,side}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+window.claude?.use?.('sample').then(s=>{ai=s});
+</script>
+<script>
+{const KEY='AIzaSyBPnEzUyyqhGV2R7yxlU26p_e2Zn3vJlMY',q=document.getElementById('ytq'),res=document.getElementById('ytres'),btn=document.getElementById('ytfind');
+const plain=t=>new DOMParser().parseFromString(t,'text/html').documentElement.textContent;
+async function find(){const v=q.value.trim();if(!v||btn.disabled)return;btn.disabled=true;res.textContent='دەگەڕێم…';
+try{const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=10&q='+encodeURIComponent(v)+'&key='+KEY),d=await r.json();
+if(!r.ok)throw d.error.message;res.textContent=d.items.length?'':'هیچ نەدۆزرایەوە';
+for(const it of d.items){const b=document.createElement('button'),i=document.createElement('img'),t=document.createElement('span');
+b.style.cssText='display:flex;gap:8px;align-items:center;width:100%;margin:6px 0;padding:6px;text-align:start;background:var(--bg)';
+i.src=it.snippet.thumbnails.default.url;i.alt='';i.width=96;t.dir='auto';t.textContent=plain(it.snippet.title);b.append(i,t);
+b.onclick=()=>{const f=document.createElement('iframe');f.src='https://www.youtube.com/embed/'+it.id.videoId+'?autoplay=1&playsinline=1';f.allow='autoplay; encrypted-media; picture-in-picture';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';const box=document.getElementById('ytbox');box.replaceChildren(f);box.scrollIntoView({behavior:'smooth',block:'center'})};
+res.append(b)}}
+catch(e){res.textContent='گەڕان سەرنەکەوت: '+e}
+btn.disabled=false}
+btn.onclick=find;q.onkeydown=e=>{if(e.key==='Enter')find()}}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{const room=new URLSearchParams(location.search).get('room'),say=t=>$('omsg').textContent=t;
+const LOCK=['best','play','turn','new','first','undo','redo','review','load','cc','li','lines','file'];
+let peer=null,conn=null,me=null,link='';
+const lock=on=>LOCK.forEach(id=>{const el=$(id);if(el)el.disabled=on});
+const oTap=tap,oEngine=engineMove,oSuggest=suggest,oGrade=grade;
+engineMove=()=>{if(!me)oEngine()};
+suggest=async()=>{if(!me)await oSuggest()};
+grade=async()=>{if(!me)await oGrade()};
+tap=s=>{if(me&&(!conn||!conn.open))return;const n=hist.length;oTap(s);if(me&&hist.length>n)conn.send({from:lastMove.from,to:lastMove.to,promotion:'q'})};
+function start(){game=new Chess();hist=[];future=[];busy=false;side=me;vs=me;flip=me=='b';lock(true);changed();refresh();
+say(me=='w'?'هاوڕێکەت هات! تۆ سپیت، دەست پێ بکە.':'پەیوەست بوویت! تۆ ڕەشیت.');$('board').scrollIntoView({behavior:'smooth'})}
+function end(){if(!me)return;me=null;vs=null;conn=null;lock(false);refresh();say('پەیوەندی پچڕا. دەتوانیت ئێستا یارییەکە شی بکەیتەوە.')}
+function wire(c,color){conn=c;
+c.on('open',()=>{me=color;start()});
+c.on('data',m=>{if(!me||game.turn()==me||!m)return;const before=game.fen(),done=game.move(m);if(!done)return;hist.push(before);future=[];changed();lastMove=done;refresh()});
+c.on('close',end)}
+function open(cb){if(!window.Peer)return say('بەشی ئۆنلاین بار نەبوو. ئینتەرنێت بپشکنە و لاپەڕەکە نوێ بکەرەوە.');
+$('oleave').hidden=false;$('oinvite').disabled=true;peer=new Peer();peer.on('open',cb);
+peer.on('error',()=>{end();say('پەیوەندی نەکرا. «کۆتایی پێبهێنە» دابگرە و لینکێکی نوێ دروست بکە.')})}
+async function share(){try{if(navigator.share)await navigator.share({url:link});else{await navigator.clipboard.writeText(link);say('لینکەکە کۆپی کرا.')}}catch(e){say(link)}}
+$('oinvite').onclick=()=>{if(link)return share();open(id=>{link=location.origin+location.pathname+'?room='+id;$('oinvite').disabled=false;$('oinvite').textContent='ناردنی لینک';
+say('دوگمەکە دابگرە، لینکەکە بنێرە و چاوەڕێ بە. ئەم لاپەڕەیە دامەخە.');
+peer.on('connection',c=>{if(conn)return c.on('open',()=>c.close());wire(c,'w')})})};
+$('oleave').onclick=()=>{location.href=location.pathname};
+if(room){$('online').open=true;say('پەیوەست دەبیت…');open(()=>wire(peer.connect(room,{reliable:true}),'b'))}}
+</script>
+</body>
+</html>
