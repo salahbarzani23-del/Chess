@@ -13,6 +13,13 @@ button.main,label.btn{background:var(--acc);color:#221804}
 button:disabled{opacity:.45}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#141a24">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+<meta name="description" content="شەتڕەنج بە کوردی: تەختە سکان بکە، باشترین جوڵە ببینە و دژی کۆمپیوتەر یاری بکە. وەک ئەپ دایبمەزرێنە.">
 </head>
 <body>
 <style>
@@ -44,6 +51,14 @@ h1{font-size:1.4rem;margin:0 0 10px;text-align:center}
 #music,#acc{background:var(--card);border-radius:10px;padding:12px;margin:8px 0}#acc input,#acc textarea{box-sizing:border-box;width:100%;font:inherit;margin-bottom:8px;border-radius:8px;border:1px solid #56627a;background:var(--bg);color:var(--ink);padding:8px}#acc button{width:100%}
 #grade{text-align:center;font-weight:800;min-height:1.6em;margin-bottom:6px}#board b,#grade em{direction:ltr;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font:900 11px system-ui;box-shadow:0 1px 4px #0008}#board b{position:absolute;top:1px;right:1px;width:42%;aspect-ratio:1;border:1.5px solid #fff;z-index:1;pointer-events:none}#grade em{width:24px;height:24px;vertical-align:middle}
 </style>
+<button id="inst" class="main" style="display:block;width:100%;margin:0 0 10px">📲 دامەزراندنی ئەپ</button>
+<script>
+{const b=document.getElementById('inst');let p;
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)b.style.display='none';
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();p=e});
+addEventListener('appinstalled',()=>b.style.display='none');
+b.onclick=()=>{if(p){p.prompt();p=null}else alert('ئایفۆن: لە Safari دوگمەی Share پاشان Add to Home Screen\nئەندرۆید: لە Chrome سێ خاڵەکە ⋮ پاشان Install app')}}
+</script>
 <h1>♞ شەتڕەنج سکان</h1>
 <div class="row" hidden style="display:none"><label class="btn" id="scanl">📷 وێنەی تەختە هەڵبژێرە<input type="file" id="file" accept="image/*" hidden></label></div>
 <div id="status"></div>
