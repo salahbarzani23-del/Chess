@@ -73,12 +73,14 @@ b.onclick=()=>{if(p){p.prompt();p=null}else alert('ئایفۆن: لە Safari د�
 <div class="row"><button id="puz">🧩 مەتەڵی ڕۆژانە</button><button id="snd">🔊 دەنگ</button></div>
 <div id="pmsg" style="text-align:center"></div>
 <details id="online"><summary>👥 یاری لەگەڵ هاوڕێ</summary>
-<div class="row"><button class="main" id="oinvite">لینک دروست بکە و بینێرە</button><button id="oleave" hidden>کۆتایی پێبهێنە</button></div>
+<div class="row"><button class="main" id="oinvite">ژوور دروست بکە</button><button id="oleave" hidden>کۆتایی پێبهێنە</button></div>
 <div class="row"><label>ڕەنگی من <select id="ocolor"><option value="w">سپی</option><option value="b">ڕەش</option><option value="r">هەڕەمەکی</option></select></label>
 <label>کاتژمێر <select id="otime"><option value="0">بێ کات</option><option value="3">٣ خولەک</option><option value="5">٥ خولەک</option><option value="10" selected>١٠ خولەک</option><option value="15">١٥ خولەک</option></select></label></div>
+<div id="ocodebox" hidden style="text-align:center;margin:8px 0">کۆدی ژوور<div id="ocode" dir="ltr" style="font:900 2.2rem monospace;letter-spacing:6px;color:var(--acc)"></div><button id="ocopy">📋 کۆپیکردنی کۆد</button></div>
+<div id="ojoinbox" class="row"><input id="ojoin" dir="ltr" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="کۆدی هاوڕێ" style="min-width:0;font:inherit;text-align:center;border-radius:10px;padding:10px"><button class="main" id="ojoinbtn">چوونە ژوور</button></div>
 <div id="oclock" hidden style="display:flex;justify-content:space-between;font-size:1.2em;margin:8px 0"><span id="cme"></span><span id="cop"></span></div>
 <div id="ochat" hidden><div id="olog" aria-live="polite" style="max-height:140px;overflow-y:auto;overflow-wrap:anywhere"></div>
-<form id="oform" class="row"><input id="otext" maxlength="200" autocomplete="off" placeholder="نامە بنووسە" style="flex:1"><button>بنێرە</button></form></div>
+<div class="row" id="oemoji"><button type="button">👍</button><button type="button">😄</button><button type="button">😮</button><button type="button">🔥</button><button type="button">🤝</button></div><form id="oform" class="row"><input id="otext" maxlength="200" autocomplete="off" placeholder="نامە بنووسە" style="flex:1"><button>بنێرە</button></form></div>
 <div class="row" id="oact" hidden><button id="orem">دووبارە یاری</button><button id="odraw">پێشنیاری یەکسانی</button><button id="ores">وازدەهێنم</button></div>
 <div id="omsg" style="text-align:center;margin:8px 0;overflow-wrap:anywhere"></div></details>
 <details id="music"><summary>🎵 گۆرانی YouTube</summary>
@@ -398,11 +400,26 @@ $('oleave').hidden=false;$('oinvite').disabled=true;peer=hid?new Peer(hid):new P
 peer.on('disconnected',()=>setTimeout(revive,1500));
 peer.on('error',e=>{if(e.type=='unavailable-id'){peer.destroy();return setTimeout(()=>open(cb),3000)}if(me)return;if(['network','server-error','socket-error','socket-closed'].includes(e.type))return;end();say('پەیوەندی نەکرا. «کۆتایی پێبهێنە» دابگرە و لینکێکی نوێ دروست بکە.')})}
 async function share(){try{if(navigator.share)await navigator.share({url:link});else{await navigator.clipboard.writeText(link);say('لینکەکە کۆپی کرا.')}}catch(e){say(link)}}
-function hosting(){host=true;open(id=>{hid=id;link=location.origin+location.pathname+'?room='+id;$('oinvite').disabled=false;$('oinvite').textContent='ناردنی لینک';
-if(!me)say('دوگمەکە دابگرە، لینکەکە بنێرە و چاوەڕێ بە.');
+function hosting(){host=true;if(!hid){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';hid='ktchess-';for(let i=0;i<6;i++)hid+=A[Math.random()*A.length|0]}$('ojoinbox').style.display='none';open(id=>{hid=id;link=location.origin+location.pathname+'?room='+id;$('oinvite').disabled=false;$('oinvite').textContent='ناردنی لینک';
+if(id.startsWith('ktchess-')){$('ocode').textContent=id.slice(8);$('ocodebox').hidden=false}
+if(!me)say('کۆدەکە یان لینکەکە بنێرە و چاوەڕێ بە.');
 peer.on('connection',c=>{if(conn&&conn.open)return c.on('open',()=>c.close());wire(c,true)})})}
 $('oinvite').onclick=()=>{if(link)return share();hosting()};
 $('oleave').onclick=()=>{store('og',null);location.href=location.pathname};
+$('ojoinbtn').onclick=()=>{const c=$('ojoin').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))return say('کۆدی ٦ پیتی بنووسە.');location.href=location.pathname+'?room=ktchess-'+c};
+$('ocopy').onclick=()=>navigator.clipboard.writeText($('ocode').textContent).then(()=>say('کۆدەکە کۆپی کرا ✓'),()=>say('کۆدەکە بە دەست کۆپی بکە.'));
+[...$('oemoji').children].forEach(b=>b.onclick=()=>{if(!conn||!conn.open)return;send({t:'chat',s:b.textContent});note('تۆ',b.textContent)});
+if(room){$('ojoinbox').style.display='none'}
+const strip=()=>{const d=document.createElement('div');d.className='navrow';d.dir='ltr';d.style.cssText='min-height:24px;font-size:14px;display:flex;align-items:center;flex-wrap:wrap;margin:4px 0';return d},top_=strip(),bot=strip(),turn=document.createElement('div');
+turn.className='navrow';turn.style.cssText='text-align:center;font-weight:800;color:var(--acc);min-height:1.5em';
+$('wrap').before(turn,top_);$('wrap').after(bot);
+const START_N={p:8,n:2,b:2,r:2,q:1},V={p:1,n:3,b:3,r:5,q:9};let wasMine=false;
+function extras(){const n={w:{},b:{}},sum={w:0,b:0};for(const row of game.board())for(const p of row)if(p&&p.type!='k'){n[p.color][p.type]=(n[p.color][p.type]||0)+1;sum[p.color]+=V[p.type]}
+const down=flip?'b':'w';for(const[el,by]of[[bot,down],[top_,other(down)]]){el.textContent='';const lost=other(by);for(const t in START_N)for(let i=n[lost][t]||0;i<START_N[t];i++){const g=document.createElement('img');g.src=IMG[lost+t];g.alt='';g.style.cssText='width:22px;height:22px;margin-right:-5px;background:#6f925a;border-radius:50%';el.append(g)}
+const adv=sum[by]-sum[lost];if(adv>0){const x=document.createElement('b');x.textContent='+'+adv;x.style.marginLeft='10px';el.append(x)}}
+const mine=!!(me&&conn&&conn.open&&!over&&!game.game_over()&&game.turn()==me);turn.textContent=!me?'':!conn||!conn.open?'🔴 هاوڕێ پچڕاوە':mine?'🟢 نۆرەی تۆیە':'⏳ چاوەڕێی هاوڕێ';
+if(mine&&!wasMine&&hist.length)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}wasMine=mine}
+const d0=draw;draw=()=>{d0();extras()};setInterval(extras,1000);draw();
 const old=store('og');
 if(room){$('ocolor').disabled=$('otime').disabled=true;$('online').open=true;say('پەیوەست دەبیت…');open(join)}
 else if(old){$('online').open=true;hid=old.room;start(old.color,old.min,old);hosting()}}
