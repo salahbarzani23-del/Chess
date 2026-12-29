@@ -76,6 +76,8 @@ b.onclick=()=>{if(p){p.prompt();p=null}else alert('ئایفۆن: لە Safari د�
 <div class="row"><button class="main" id="oinvite">ژوور دروست بکە</button><button id="oleave" hidden>کۆتایی پێبهێنە</button></div>
 <div class="row"><label>ڕەنگی من <select id="ocolor"><option value="w">سپی</option><option value="b">ڕەش</option><option value="r">هەڕەمەکی</option></select></label>
 <label>کاتژمێر <select id="otime"><option value="0">بێ کات</option><option value="3">٣ خولەک</option><option value="5">٥ خولەک</option><option value="10" selected>١٠ خولەک</option><option value="15">١٥ خولەک</option></select></label></div>
+<input id="myname" maxlength="20" autocomplete="off" placeholder="ناوی تۆ" style="box-sizing:border-box;width:100%;font:inherit;text-align:center;border-radius:10px;padding:10px;margin:6px 0">
+<div id="oscore"></div>
 <div id="ocodebox" hidden style="text-align:center;margin:8px 0">کۆدی ژوور<div id="ocode" dir="ltr" style="font:900 2.2rem monospace;letter-spacing:6px;color:var(--acc)"></div><button id="ocopy">📋 کۆپیکردنی کۆد</button></div>
 <div id="ojoinbox" class="row"><input id="ojoin" dir="ltr" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="کۆدی هاوڕێ" style="min-width:0;font:inherit;text-align:center;border-radius:10px;padding:10px"><button class="main" id="ojoinbtn">چوونە ژوور</button></div>
 <div id="oclock" hidden style="display:flex;justify-content:space-between;font-size:1.2em;margin:8px 0"><span id="cme"></span><span id="cop"></span></div>
@@ -460,6 +462,33 @@ const adv=sum[by]-sum[lost];if(adv>0){const x=document.createElement('b');x.text
 const mine=!!(me&&conn&&conn.open&&!over&&!game.game_over()&&game.turn()==me);turn.textContent=!me?'':!conn||!conn.open?'🔴 هاوڕێ پچڕاوە':mine?'🟢 نۆرەی تۆیە':'⏳ چاوەڕێی هاوڕێ';
 if(mine&&!wasMine&&hist.length)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}wasMine=mine}
 const d0=draw;draw=()=>{d0();extras()};setInterval(extras,1000);draw();
+const nameIn=$('myname'),names={op:'هاوڕێ'};try{nameIn.value=localStorage.getItem('pname')||''}catch(e){}
+const myName=()=>nameIn.value.trim()||'من';
+let score={me:0,op:0},scoreRoom=null,recorded=false,reason='';
+const card=document.createElement('div');card.id='result';card.className='navrow';card.setAttribute('role','dialog');card.style.display='none';
+card.innerHTML='<div><div id="ricon"></div><h2 id="rtitle"></h2><p id="rwhy"></p><p id="rscore"></p><button class="main" id="ragain">دووبارە یاری</button><button id="rclose">داخستن</button></div>';document.body.append(card);
+const hideCard=()=>card.style.display='none';
+$('rclose').onclick=hideCard;
+$('ragain').onclick=()=>{hideCard();if(me)$('orem').click();else{$('new').click();$('play').click()}};
+function showScore(){$('oscore').textContent=me?myName()+'  '+score.me+' – '+score.op+'  '+names.op:'';$('oscore').dir='auto'}
+function sendName(){send({t:'name',n:myName()})}
+nameIn.onchange=()=>{try{localStorage.setItem('pname',nameIn.value.trim())}catch(e){}sendName();showScore()};
+const wire0=wire;wire=(c,h)=>{wire0(c,h);c.on('open',()=>{sendName();setTimeout(sendName,1500)});c.on('data',m=>{if(m&&m.t=='name'){names.op=String(m.n).slice(0,20)||'هاوڕێ';showScore()}})};
+const finish0=finish;finish=t=>{reason=t;finish0(t)};
+const start0=start;start=(color,m,old)=>{const id=hid||room;if(scoreRoom!==id){scoreRoom=id;const s=store('mscore');score=s&&s.room==id?{me:s.me,op:s.op}:{me:0,op:0}}
+reason='';hideCard();start0(color,m,old);recorded=!!(old&&(old.over||game.game_over()));showScore()};
+let cpuSeen='';
+function judge(){let win=null,why='';
+if(game.in_checkmate()){win=other(game.turn());why='کشمات'}
+else if(game.in_stalemate()){win='d';why='پات'}else if(game.in_draw()||game.in_threefold_repetition()){win='d';why='یەکسان بەپێی یاسا'}
+const mine=me||vs;if(!mine)return;
+if(!win){if(!me||!over||!reason)return;why=reason;win=/بردتەوە/.test(reason)?me:/دۆڕایت|وازت/.test(reason)?other(me):/یەکسان/.test(reason)?'d':null;if(!win)return}
+if(me){if(recorded)return;recorded=true;if(win=='d'){score.me+=.5;score.op+=.5}else if(win==me)score.me++;else score.op++;store('mscore',{room:scoreRoom,...score});showScore()}
+else{const k=game.fen()+hist.length;if(cpuSeen==k)return;cpuSeen=k}
+$('ricon').textContent=win=='d'?'🤝':win==mine?'🏆':'♟️';
+$('rtitle').textContent=win=='d'?'یەکسان':win==mine?'تۆ بردتەوە!':(me?names.op:'کۆمپیوتەر')+' بردیەوە';
+$('rwhy').textContent=why+' • '+Math.ceil(hist.length/2)+' جوڵە';$('rscore').textContent=me?$('oscore').textContent:'';card.style.display='flex'}
+setInterval(judge,500);
 const old=store('og');
 if(room){$('ocolor').disabled=$('otime').disabled=true;$('online').open=true;say('پەیوەست دەبیت…');open(join)}
 else if(old){$('online').open=true;hid=old.room;start(old.color,old.min,old);hosting()}}
@@ -570,6 +599,22 @@ addEventListener('pointerup',e=>{const s=from&&at(e.clientX,e.clientY);if(s&&s!=
 addEventListener('pointercancel',()=>from=null);
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const id={ArrowLeft:'undo',ArrowRight:'redo',Home:'first',f:'flip'}[e.key];if(id)$(id).click()});
 draw()}
+</script>
+<details id="sheet"><summary>📝 تۆماری جوڵەکان</summary><div id="moves" dir="ltr"></div></details>
+<style>#sheet{background:var(--card);border-radius:10px;padding:12px;margin:8px 0}#moves{max-height:220px;overflow-y:auto;display:grid;grid-template-columns:3em 1fr 1fr;gap:4px;margin-top:8px;align-items:center}
+#moves button{padding:6px;background:var(--bg)}#moves button.cur{background:var(--acc);color:#221804}
+#result{position:fixed;inset:0;z-index:20;background:#000b;align-items:center;justify-content:center;padding:20px;text-align:center}
+#result>div{background:var(--card);border:2px solid var(--acc);border-radius:18px;padding:20px;width:min(100%,340px);display:flex;flex-direction:column;gap:8px}#result h2,#result p{margin:0}#ricon{font-size:3.5rem}
+#oscore{text-align:center;font-weight:900;font-size:1.3rem;color:var(--acc)}</style>
+<script>
+{let shown='';
+function sheet(){const all=[...hist,game.fen(),...future.slice().reverse()],key=all.join('|')+'#'+hist.length;if(key==shown)return;shown=key;const box=$('moves');box.textContent='';
+for(let i=1;i<all.length;i++){const c=new Chess(all[i-1]),san=c.moves().find(s=>{c.move(s);const same=c.fen().split(' ')[0]==all[i].split(' ')[0];c.undo();return same});if(!san)continue;
+const white=all[i-1].split(' ')[1]=='w';if(white||i==1){const n=document.createElement('span');n.textContent=all[i-1].split(' ')[5]+'.';box.append(n);if(!white)box.append(document.createElement('span'))}
+const b=document.createElement('button');b.textContent=san;if(i==hist.length)b.className='cur';
+b.onclick=()=>{if(busy||vs)return;hist=all.slice(0,i);future=all.slice(i+1).reverse();setFen(all[i]);refresh()};box.append(b)}
+const cur=box.querySelector('.cur');if(cur)box.scrollTop=cur.offsetTop-box.offsetTop-90}
+setInterval(sheet,400)}
 </script>
 </body>
 </html>
