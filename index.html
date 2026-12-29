@@ -339,7 +339,41 @@ try{const c=JSON.parse(localStorage.getItem('cg'));if(c&&!localStorage.getItem('
 <script>
 {const oDraw=draw;draw=()=>{oDraw();if(!game.in_checkmate())return;const c=game.turn();[...$('board').children].forEach(d=>{const g=d.querySelector('img');if(g&&g.alt==c+'k')d.classList.add('mate')})};draw()}
 </script>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+<script>
+// Peer-like connection relayed through public MQTT brokers, so no direct phone-to-phone link is needed.
+(()=>{const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const rid=()=>Math.random().toString(36).slice(2,10);
+class Events{constructor(){this.h={}}on(e,f){(this.h[e]=this.h[e]||[]).push(f);return this}once(e,f){const g=(...a)=>{this.h[e]=this.h[e].filter(x=>x!==g);f(...a)};return this.on(e,g)}emit(e,...a){(this.h[e]||[]).slice().forEach(f=>f(...a))}}
+class Conn extends Events{constructor(peer,room,other){super();this.peer=peer;this.room=room;this.other=other;this.open=false;this.closed=false;this.seen=Date.now();
+this.timer=setInterval(()=>{if(this.closed)return;if(!this.open){if(!peer.host)peer.post(room,'h',{k:'hi'});return}
+if(Date.now()-this.seen>30000)return this.drop();peer.post(room,peer.host?'g':'h',{k:'ping',to:this.other})},2000)}
+opened(){if(this.open||this.closed)return;this.open=true;this.seen=Date.now();this.emit('open')}
+send(d){if(this.open)this.peer.post(this.room,this.peer.host?'g':'h',{k:'d',to:this.other,d})}
+drop(){if(this.closed)return;this.closed=true;this.open=false;clearInterval(this.timer);this.emit('close')}
+close(){if(this.closed)return;if(this.other)this.peer.post(this.room,this.peer.host?'g':'h',{k:'bye',to:this.other});this.drop()}}
+class Peer extends Events{constructor(id){super();this.id=id||rid()+rid();this.host=!!id;this.conn=null;this.destroyed=false;this.disconnected=false;this.got=new Set();this.topics=new Set();
+if(this.host)this.topics.add('ktchess-relay/'+id+'/h');let ready=false;
+this.clients=BROKERS.map(url=>{const c=mqtt.connect(url,{clientId:'kt'+rid()+rid(),connectTimeout:8000,reconnectPeriod:3000});
+c.on('connect',()=>{for(const t of this.topics)c.subscribe(t,{qos:1},()=>{});const go=()=>{if(!ready&&!this.destroyed){ready=true;this.emit('open',this.id)}};
+if(this.topics.size)c.subscribe([...this.topics],{qos:1},go);else go()});
+c.on('message',(t,buf)=>{let m;try{m=JSON.parse(String(buf))}catch(e){return}this.receive(t,m)});c.on('error',()=>{});return c});
+setTimeout(()=>{if(!ready&&!this.destroyed)this.emit('error',{type:'server'})},15000)}
+post(room,side,m){m.from=this.id;m.id=rid();const s=JSON.stringify(m);for(const c of this.clients)if(c.connected)c.publish('ktchess-relay/'+room+'/'+side,s,{qos:1})}
+connect(room){const t='ktchess-relay/'+room+'/g';this.topics.add(t);const conn=this.conn=new Conn(this,room,null);
+const hi=()=>{if(!conn.closed&&!conn.open)this.post(room,'h',{k:'hi'})};for(const c of this.clients)if(c.connected)c.subscribe(t,{qos:1},hi);return conn}
+receive(topic,m){if(this.destroyed||!m||!m.id||this.got.has(m.id))return;this.got.add(m.id);if(this.got.size>500)this.got.delete(this.got.values().next().value);
+let c=this.conn;
+if(this.host){if(m.k=='hi'){if(c&&!c.closed&&c.other==m.from){this.post(this.id,'g',{k:'ok',to:m.from});return}
+if(c&&!c.closed&&Date.now()-c.seen<8000)return;if(c)c.drop();
+c=this.conn=new Conn(this,this.id,m.from);this.emit('connection',c);this.post(this.id,'g',{k:'ok',to:m.from});c.opened();return}}
+else{if(m.to!==this.id||!c||c.closed||topic!=='ktchess-relay/'+c.room+'/g')return;if(m.k=='ok'){c.other=m.from;c.opened();return}}
+if(!c||c.closed||m.from!==c.other)return;c.seen=Date.now();
+if(m.k=='d')c.emit('data',m.d);else if(m.k=='bye')c.drop()}
+reconnect(){}
+destroy(){if(this.destroyed)return;if(this.conn)this.conn.close();this.destroyed=true;for(const c of this.clients)c.end()}}
+window.Peer=Peer})();
+</script>
 <script>
 {const room=new URLSearchParams(location.search).get('room'),say=t=>$('omsg').textContent=t;
 const LOCK=['best','play','turn','new','first','undo','redo','review','load','cc','li','lines','file'];
@@ -367,7 +401,13 @@ clk=old&&old.clk?{...old.clk}:min?{w:min*60000,b:min*60000}:null;last=Date.now()
 $('oclock').hidden=!clk;show();$('ochat').hidden=false;$('olog').textContent='';$('ocolor').disabled=$('otime').disabled=true;
 say(me=='w'?'دەستت پێکرد! تۆ سپیت، دەست پێ بکە.':'دەستت پێکرد! تۆ ڕەشیت.');$('board').scrollIntoView({behavior:'smooth'})}
 function end(){if(!me)return;conn=null;say('پەیوەندی پچڕا. چاوەڕێی پەیوەستبوونەوە…');if(!host)setTimeout(join,3000)}
-function join(){if(conn&&conn.open)return;revive();if(peer&&!peer.destroyed&&!peer.disconnected){if(conn)conn.close();wire(peer.connect(room,{reliable:true}),false)}setTimeout(join,5000)}
+let tried=0,tries=0,missing=false,jt=null;
+function join(){clearTimeout(jt);if(conn&&conn.open){tries=0;return}revive();
+if(peer&&!peer.destroyed&&!peer.disconnected&&Date.now()-tried>(missing?4000:20000)){tried=Date.now();
+if(conn){const o=conn;conn=null;try{o.close()}catch(e){}}
+if(!me)say(missing?'ژوورەکە نەدۆزرایەوە. کۆدەکە بپشکنە، و هاوڕێکەت دەبێت لاپەڕەکە بە کراوەیی بهێڵێتەوە.':tries?'ژوورەکە وەڵام ناداتەوە. هەردووکتان Wi-Fi یان ئینتەرنێتێکی تر تاقی بکەنەوە.':'پەیوەست دەبیت… تا ٢٠ چرکە چاوەڕێ بکە.');
+missing=false;tries++;wire(peer.connect(room,{reliable:true}),false)}
+jt=setTimeout(join,2000)}
 function note(who,text){const p=document.createElement('div');p.dir='auto';p.textContent=who+': '+text;$('olog').appendChild(p);$('olog').scrollTop=1e6}
 const again=()=>{const c=other(me);start(c,min);send({t:'start',color:other(c),min})};
 function wire(c,asHost){conn=c;
@@ -395,14 +435,14 @@ $('orem').onclick=()=>{if(!ready()||!(over||game.game_over()))return say('یار
 $('oform').onsubmit=e=>{e.preventDefault();const v=$('otext').value.trim();if(!v||!conn||!conn.open)return;send({t:'chat',s:v});note('تۆ',v);$('otext').value=''};
 function revive(){if(peer&&peer.disconnected&&!peer.destroyed)peer.reconnect()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)revive()});
-function open(cb){if(!window.Peer)return say('بەشی ئۆنلاین بار نەبوو. ئینتەرنێت بپشکنە و لاپەڕەکە نوێ بکەرەوە.');
+function open(cb){if(!window.Peer||!window.mqtt)return say('بەشی ئۆنلاین بار نەبوو. ئینتەرنێت بپشکنە و لاپەڕەکە نوێ بکەرەوە.');
 $('oleave').hidden=false;$('oinvite').disabled=true;peer=hid?new Peer(hid):new Peer();peer.once('open',cb);
 peer.on('disconnected',()=>setTimeout(revive,1500));
-peer.on('error',e=>{if(e.type=='unavailable-id'){peer.destroy();return setTimeout(()=>open(cb),3000)}if(me)return;if(['network','server-error','socket-error','socket-closed'].includes(e.type))return;end();say('پەیوەندی نەکرا. «کۆتایی پێبهێنە» دابگرە و لینکێکی نوێ دروست بکە.')})}
+peer.on('error',e=>{if(e.type=='unavailable-id'){peer.destroy();return setTimeout(()=>open(cb),3000)}if(e.type=='peer-unavailable'&&!host){missing=true;return}if(me)return;if(['network','server-error','socket-error','socket-closed'].includes(e.type))return;end();say('پەیوەندی نەکرا. «کۆتایی پێبهێنە» دابگرە و لینکێکی نوێ دروست بکە.')})}
 async function share(){try{if(navigator.share)await navigator.share({url:link});else{await navigator.clipboard.writeText(link);say('لینکەکە کۆپی کرا.')}}catch(e){say(link)}}
 function hosting(){host=true;if(!hid){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';hid='ktchess-';for(let i=0;i<6;i++)hid+=A[Math.random()*A.length|0]}$('ojoinbox').style.display='none';open(id=>{hid=id;link=location.origin+location.pathname+'?room='+id;$('oinvite').disabled=false;$('oinvite').textContent='ناردنی لینک';
 if(id.startsWith('ktchess-')){$('ocode').textContent=id.slice(8);$('ocodebox').hidden=false}
-if(!me)say('کۆدەکە یان لینکەکە بنێرە و چاوەڕێ بە.');
+if(!me)say('کۆدەکە بنێرە، پاشان بگەڕێوە بۆ ئەم لاپەڕەیە و کراوەی بهێڵەوە تا هاوڕێکەت دێت.');
 peer.on('connection',c=>{if(conn&&conn.open)return c.on('open',()=>c.close());wire(c,true)})})}
 $('oinvite').onclick=()=>{if(link)return share();hosting()};
 $('oleave').onclick=()=>{store('og',null);location.href=location.pathname};
