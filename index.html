@@ -669,5 +669,13 @@ for(const id of['status','turn'])new MutationObserver(paint).observe(document.ge
 const memo=g=>{if(g.memoised)return;g.memoised=true;for(const k of['game_over','in_draw','in_threefold_repetition','in_checkmate','in_stalemate']){const f=g[k],seen=new Map();g[k]=()=>{const key=g.fen();if(!seen.has(key))seen.set(key,f());return seen.get(key)}}};
 const d=draw;draw=()=>{memo(game);d()};draw()}
 </script>
+<style>
+/* fixed heights around the board, so nothing pushes it while playing */
+#board,#board *{touch-action:none}
+div.navrow[dir=ltr]:not(.row){height:26px;flex-wrap:nowrap!important;overflow:hidden}
+#status{height:36px;line-height:22px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#info{height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html{overscroll-behavior:none}
+</style>
 </body>
 </html>
