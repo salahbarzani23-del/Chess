@@ -677,5 +677,12 @@ div.navrow[dir=ltr]:not(.row){height:26px;flex-wrap:nowrap!important;overflow:hi
 #info{height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html{overscroll-behavior:none}
 </style>
+<style>
+/* the board keeps one size and place, even while its squares are redrawn */
+#board{aspect-ratio:1;grid-template-rows:repeat(8,minmax(0,1fr));grid-template-columns:repeat(8,minmax(0,1fr))}
+#board>div{aspect-ratio:auto;min-width:0;min-height:0;overflow:hidden}
+#board img{position:absolute;left:2%;top:2%;width:96%;height:96%}
+#grade,html,body,#wrap{overflow-anchor:none}
+</style>
 </body>
 </html>
