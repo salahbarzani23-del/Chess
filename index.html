@@ -460,6 +460,11 @@ draw()}
 #extra{background:var(--card);border-radius:10px;padding:10px;margin:8px 0}#extra button{background:var(--bg)}
 .nodots #board div.to::after{display:none}.nocoord #board i{display:none}.blind #board img{opacity:0}
 .confetti{position:fixed;top:-12px;width:8px;height:12px;pointer-events:none;z-index:8}
+#exitbig{display:none}
+body.big{max-width:none;margin:0;padding:0;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;background:var(--bg)}
+body.big>:not(#status):not(#grade):not(#wrap):not(.navrow):not(#exitbig){display:none!important}
+body.big #wrap{width:min(100vw,calc(100dvh - 190px));margin-inline:auto}
+body.big #exitbig{display:block;margin:8px auto;padding-inline:28px}
 </style>
 <script>
 {const box=document.createElement('details');box.id='extra';box.innerHTML='<summary>⚙️ وردەکاری زیاتر</summary>';
@@ -477,7 +482,12 @@ const toggle=(label,cls)=>{const key='x-'+cls,show=b=>{const on=document.body.cl
 if(get_(key,false))document.body.classList.add(cls);show(btn(label,b=>{set_(key,document.body.classList.toggle(cls));show(b)}))};
 toggle('🔵 خاڵی جوڵەکان','nodots');toggle('🔤 پیت و ژمارە','nocoord');
 btn('🙈 یاری بە چاوبەستراوی',b=>{b.textContent=document.body.classList.toggle('blind')?'👀 داشەکان پیشان بدە':'🙈 یاری بە چاوبەستراوی'});
-btn('⛶ پڕ بە شاشە',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.());
+const exit=document.createElement('button');exit.id='exitbig';exit.className='main';exit.textContent='✕ دەرچوون';document.body.append(exit);
+$('undo').parentNode.classList.add('navrow');
+const big=on=>{document.body.classList.toggle('big',on);const d=document,el=d.documentElement;
+if(on){el.requestFullscreen?.().catch(()=>{});scrollTo(0,0)}else if(d.fullscreenElement)d.exitFullscreen().catch(()=>{})};
+exit.onclick=()=>big(false);document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)big(false)});
+btn('⛶ پڕ بە شاشە',()=>big(true));
 let auto=get_('x-auto',false);const al=()=>'🔄 هەڵگەڕانی خۆکار: '+(auto?'کراوە':'داخراو');
 btn(al(),b=>{auto=!auto;set_('x-auto',auto);b.textContent=al()});
 btn('🗑️ سڕینەوەی ئامار',()=>{set_('x-stat',{w:0,l:0,d:0,s:0,best:0});showStat()});
