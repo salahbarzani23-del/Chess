@@ -606,7 +606,7 @@ btn('🗑️ سڕینەوەی ئامار',()=>{set_('x-stat',{w:0,l:0,d:0,s:0,be
 box.append(stat);$('snd').parentNode.after(box);
 function showStat(){const s=get_('x-stat',{w:0,l:0,d:0,s:0,best:0});stat.textContent=`🏆 بردنەوە ${s.w} | دۆڕان ${s.l} | یەکسان ${s.d} | 🔥 بردنەوەی لەسەریەک ${s.s} (باشترین ${s.best})`}showStat();
 const OPEN=[['e4 e5 Nf3 Nc6 Bb5','Ruy Lopez'],['e4 e5 Nf3 Nc6 Bc4','Italian Game'],['e4 e5 Nf3 Nc6 d4','Scotch Game'],['e4 e5 Nf3 Nf6','Petrov Defence'],['e4 e5 f4',"King's Gambit"],['e4 c5','Sicilian Defence'],['e4 e6','French Defence'],['e4 c6','Caro-Kann'],['e4 d5','Scandinavian'],['d4 d5 c4',"Queen's Gambit"],['d4 Nf6 c4 g6',"King's Indian"],['d4 d5 Bf4','London System'],['c4','English Opening'],['Nf3','Réti Opening'],['e4','King’s Pawn'],['d4','Queen’s Pawn']];
-function describe(){const moves=pgn().replace(/\[[^\]]*\]/g,'').replace(/\d+\./g,'').trim().split(/\s+/).join(' ');
+function describe(){const all=[...hist,game.fen()].slice(0,7),moves=all.slice(1).map((f,i)=>sanOf(all[i],f)?.san).join(' ');
 const o=hist[0]==START&&OPEN.find(x=>(moves+' ').startsWith(x[0]+' '));const parts=[];if(o)parts.push('📖 '+o[1]);
 if(game.in_draw()||game.in_stalemate())parts.push(game.in_stalemate()?'پات':game.insufficient_material()?'داش بەس نییە':game.in_threefold_repetition()?'سێ جار دووبارەبوونەوە':'یاسای ٥٠ جوڵە');
 else if(+game.fen().split(' ')[4]>=80)parts.push('⚠️ نزیکە لە یاسای ٥٠ جوڵە');info.textContent=parts.join(' | ')}
@@ -664,5 +664,10 @@ el.classList.toggle('tw',/^نۆرە(ی|:) سپی/.test(t));el.classList.toggle('
 for(const id of['status','turn'])new MutationObserver(paint).observe(document.getElementById(id),{childList:true,characterData:true,subtree:true});paint()}
 </script>
 <style>#sheet{padding:6px 10px;font-size:12px}#moves{max-height:96px;gap:2px;grid-template-columns:2em 1fr 1fr;margin-top:4px}#moves button{padding:2px;font-size:12px;border-radius:6px}</style>
+<script>
+{// The end-of-game checks replay the whole game each time and run several times a second: remember each answer
+const memo=g=>{if(g.memoised)return;g.memoised=true;for(const k of['game_over','in_draw','in_threefold_repetition','in_checkmate','in_stalemate']){const f=g[k],seen=new Map();g[k]=()=>{const key=g.fen();if(!seen.has(key))seen.set(key,f());return seen.get(key)}}};
+const d=draw;draw=()=>{memo(game);d()};draw()}
+</script>
 </body>
 </html>
