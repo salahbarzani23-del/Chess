@@ -71,6 +71,10 @@ b.onclick=()=>{if(p){p.prompt();p=null}else alert('ئایفۆن: لە Safari د�
 <div class="row" dir="ltr"><button id="first">⏮ سەرەتا</button><button id="undo">◀ دواوە</button><button id="redo">پێشەوە ▶</button></div>
 <div class="row"><button id="review">📊 شیکردنەوەی یاری</button></div>
 <details id="music"><summary>🎵 گۆرانی YouTube</summary>
+<input id="ytq" type="search" enterkeyhint="search" placeholder="ناوی گۆرانی بنووسە" autocomplete="off" style="margin-top:10px">
+<button class="main" id="ytfind">🔍 بگەڕێ</button>
+<div id="ytres"></div>
+<p>یان لینکی YouTube دابنێ:</p>
 <input id="ytlink" dir="ltr" placeholder="لینکی YouTube" autocomplete="off" style="margin-top:10px">
 <button class="main" id="ytplay">لێیبدە</button><div id="ytbox"></div></details>
 <details id="acc" open><summary>👤 یارییەکانم (Chess.com / Lichess)</summary>
@@ -253,6 +257,21 @@ function boot(d){if(d&&d.fen){game.load(d.fen);hist=d.hist||[];future=d.future||
 window.claude?.hot?.snapshot(()=>({fen:game.fen(),hist,future,flip,side}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
 window.claude?.use?.('sample').then(s=>{ai=s});
+</script>
+<script>
+{const KEY='AIzaSyBPnEzUyyqhGV2R7yxlU26p_e2Zn3vJlMY',q=document.getElementById('ytq'),res=document.getElementById('ytres'),btn=document.getElementById('ytfind');
+const plain=t=>new DOMParser().parseFromString(t,'text/html').documentElement.textContent;
+async function find(){const v=q.value.trim();if(!v||btn.disabled)return;btn.disabled=true;res.textContent='دەگەڕێم…';
+try{const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=10&q='+encodeURIComponent(v)+'&key='+KEY),d=await r.json();
+if(!r.ok)throw d.error.message;res.textContent=d.items.length?'':'هیچ نەدۆزرایەوە';
+for(const it of d.items){const b=document.createElement('button'),i=document.createElement('img'),t=document.createElement('span');
+b.style.cssText='display:flex;gap:8px;align-items:center;width:100%;margin:6px 0;padding:6px;text-align:start;background:var(--bg)';
+i.src=it.snippet.thumbnails.default.url;i.alt='';i.width=96;t.dir='auto';t.textContent=plain(it.snippet.title);b.append(i,t);
+b.onclick=()=>{const f=document.createElement('iframe');f.src='https://www.youtube.com/embed/'+it.id.videoId+'?autoplay=1&playsinline=1';f.allow='autoplay; encrypted-media; picture-in-picture';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';const box=document.getElementById('ytbox');box.replaceChildren(f);box.scrollIntoView({behavior:'smooth',block:'center'})};
+res.append(b)}}
+catch(e){res.textContent='گەڕان سەرنەکەوت: '+e}
+btn.disabled=false}
+btn.onclick=find;q.onkeydown=e=>{if(e.key==='Enter')find()}}
 </script>
 </body>
 </html>
