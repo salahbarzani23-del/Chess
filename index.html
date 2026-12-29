@@ -13,13 +13,6 @@ button.main,label.btn{background:var(--acc);color:#221804}
 button:disabled{opacity:.45}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#141a24">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
-<meta name="description" content="شەتڕەنج بە کوردی: تەختە سکان بکە، باشترین جوڵە ببینە و دژی کۆمپیوتەر یاری بکە. وەک ئەپ دایبمەزرێنە.">
 </head>
 <body>
 <style>
@@ -48,17 +41,10 @@ h1{font-size:1.4rem;margin:0 0 10px;text-align:center}
 #elo{width:100%;accent-color:var(--acc)}
 #wrap{position:relative;direction:ltr}#arrow{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 #ytbox iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px;margin-top:8px}#music input{box-sizing:border-box;width:100%;font:inherit;margin-bottom:8px;padding:8px;border-radius:8px;border:1px solid #56627a;background:var(--bg);color:var(--ink)}#music button{width:100%}
-#music,#acc{background:var(--card);border-radius:10px;padding:12px;margin:8px 0}#acc input,#acc textarea{box-sizing:border-box;width:100%;font:inherit;margin-bottom:8px;border-radius:8px;border:1px solid #56627a;background:var(--bg);color:var(--ink);padding:8px}#acc button{width:100%}
+#friend,#music,#acc{background:var(--card);border-radius:10px;padding:12px;margin:8px 0}#acc input,#acc textarea{box-sizing:border-box;width:100%;font:inherit;margin-bottom:8px;border-radius:8px;border:1px solid #56627a;background:var(--bg);color:var(--ink);padding:8px}#acc button{width:100%}
 #grade{text-align:center;font-weight:800;min-height:1.6em;margin-bottom:6px}#board b,#grade em{direction:ltr;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font:900 11px system-ui;box-shadow:0 1px 4px #0008}#board b{position:absolute;top:1px;right:1px;width:42%;aspect-ratio:1;border:1.5px solid #fff;z-index:1;pointer-events:none}#grade em{width:24px;height:24px;vertical-align:middle}
+#friend button,#friend input{box-sizing:border-box;width:100%;margin-bottom:8px}#friend input{font:inherit;padding:8px;text-align:center;border-radius:8px;border:1px solid #56627a;background:var(--bg);color:var(--ink)}
 </style>
-<button id="inst" class="main" style="display:block;width:100%;margin:0 0 10px">📲 دامەزراندنی ئەپ</button>
-<script>
-{const b=document.getElementById('inst');let p;
-if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)b.style.display='none';
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();p=e});
-addEventListener('appinstalled',()=>b.style.display='none');
-b.onclick=()=>{if(p){p.prompt();p=null}else alert('ئایفۆن: لە Safari دوگمەی Share پاشان Add to Home Screen\nئەندرۆید: لە Chrome سێ خاڵەکە ⋮ پاشان Install app')}}
-</script>
 <h1>♞ شەتڕەنج سکان</h1>
 <div class="row" hidden style="display:none"><label class="btn" id="scanl">📷 وێنەی تەختە هەڵبژێرە<input type="file" id="file" accept="image/*" hidden></label></div>
 <div id="status"></div>
@@ -70,11 +56,13 @@ b.onclick=()=>{if(p){p.prompt();p=null}else alert('ئایفۆن: لە Safari د�
 <div class="row"><button id="lines"></button><button id="new">نوێ</button></div>
 <div class="row" dir="ltr"><button id="first">⏮ سەرەتا</button><button id="undo">◀ دواوە</button><button id="redo">پێشەوە ▶</button></div>
 <div class="row"><button id="review">📊 شیکردنەوەی یاری</button></div>
+<details id="friend"><summary>👥 یاری لەگەڵ هاوڕێ</summary>
+<div id="fstate" style="text-align:center;margin:10px 0;line-height:1.8"></div>
+<div id="fjoin"><button class="main" id="host">دروستکردنی ژوور</button>
+<input id="code" dir="ltr" placeholder="کۆدی ژوور" autocomplete="off" maxlength="6"><button id="join">چوونە ژوور</button></div>
+<div id="froom" hidden><button class="main" id="invite">کۆپیکردنی لینک</button><button id="again">یارییەکی نوێ</button><button id="leave">جێهێشتن</button></div></details>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <details id="music"><summary>🎵 گۆرانی YouTube</summary>
-<input id="ytq" type="search" enterkeyhint="search" placeholder="ناوی گۆرانی بنووسە" autocomplete="off" style="margin-top:10px">
-<button class="main" id="ytfind">🔍 بگەڕێ</button>
-<div id="ytres"></div>
-<p>یان لینکی YouTube دابنێ:</p>
 <input id="ytlink" dir="ltr" placeholder="لینکی YouTube" autocomplete="off" style="margin-top:10px">
 <button class="main" id="ytplay">لێیبدە</button><div id="ytbox"></div></details>
 <details id="acc" open><summary>👤 یارییەکانم (Chess.com / Lichess)</summary>
@@ -112,7 +100,7 @@ drawArrow();
 $('turn').textContent=game.turn()=='w'?'نۆرە: سپی':'نۆرە: ڕەش'}
 let badge=null;const evals=new Map();
 function evalFen(f){if(!evals.has(f)){const c=new Chess(f);const job=c.game_over()?Promise.resolve({val:c.in_checkmate()?-100000:0}):sfMove(f,20,500).then(r=>{if(!r)evals.delete(f);return r});evals.set(f,job)}return evals.get(f)}
-async function grade(){if(!hist.length)return;const all=[...hist,game.fen()];let i=hist.length-1;if(vs&&all[i].split(' ')[1]!=vs&&i>0)i--;
+async function grade(){if(net||!hist.length)return;const all=[...hist,game.fen()];let i=hist.length-1;if(vs&&all[i].split(' ')[1]!=vs&&i>0)i--;
 const c=new Chess(all[i]),m=c.moves({verbose:true}).find(m=>{c.move(m);const same=c.fen().split(' ')[0]==all[i+1].split(' ')[0];c.undo();return same});if(!m)return;
 const v=ver,[a,b]=await Promise.all([evalFen(all[i]),evalFen(all[i+1])]);if(v!=ver||!a||!b)return;
 const cap=x=>Math.max(-1500,Math.min(1500,x)),loss=cap(a.val)+cap(b.val),isBest=a.from==m.from&&a.to==m.to;
@@ -124,7 +112,7 @@ let arrow=null,lines=true,asked=-1;try{lines=localStorage.getItem('lines')!='0'}
 function drawArrow(){const A=$('arrow');if(!arrow){A.innerHTML='';return}
 const xy=s=>{let x='abcdefgh'.indexOf(s[0])+.5,y=8-s[1]+.5;return flip?[8-x,8-y]:[x,y]},[x1,y1]=xy(arrow[0]),[x2,y2]=xy(arrow[1]),g=Math.atan2(y2-y1,x2-x1),at=(d,o)=>(x2-d*Math.cos(g)-o*Math.sin(g))+','+(y2-d*Math.sin(g)+o*Math.cos(g));
 A.innerHTML='<g fill="#1976e8" opacity=".8"><polygon points="'+[(x1-.09*Math.sin(g))+','+(y1+.09*Math.cos(g)),at(.42,.09),at(.45,.27),at(0,0),at(.45,-.27),at(.42,-.09),(x1+.09*Math.sin(g))+','+(y1-.09*Math.cos(g))].join(' ')+'"/></g>'}
-async function suggest(){if(!lines||!vs||busy||game.turn()!=vs||game.game_over()||arrow||asked==ver)return;const v=ver;asked=v;
+async function suggest(){if(net||!lines||!vs||busy||game.turn()!=vs||game.game_over()||arrow||asked==ver)return;const v=ver;asked=v;
 let m=await sfMove(game.fen(),20,elo>3000?3000+(elo-3000)*35:1000,()=>v==ver);if(v!=ver||!lines||!vs){if(asked==v)asked=-1;return}if(!m)m=bestMove(1500).m;arrow=[m.from,m.to];drawArrow()}
 function showLines(){$('lines').textContent=lines?'هێڵ: کراوە':'هێڵ: داخراو'}
 let lastMove=null;
@@ -140,8 +128,9 @@ const t=game.turn(),o=new Chess(game.fen().replace(/ [wb] \S+ \S+/,' '+(t=='w'?'
 function setFen(f){if(f){game.load(f);changed()}}
 function tap(s){if(busy)return;
 if(vs&&game.turn()!=vs)return;
+if(net&&(!net.open||game.turn()!=net.color))return;
 const bad=problem();if(bad)return refresh(bad);
-if(sel){const before=game.fen(),m=game.move({from:sel,to:s,promotion:'q'});if(m){hist.push(before);future=[];changed();lastMove=m;refresh();if(vs&&game.turn()!=vs)engineMove();return}}
+if(sel){const before=game.fen(),m=game.move({from:sel,to:s,promotion:'q'});if(m){hist.push(before);future=[];changed();lastMove=m;if(net)net.conn.send({from:m.from,to:m.to});refresh();if(vs&&game.turn()!=vs)engineMove();return}}
 const p=game.get(s);sel=p&&p.color==game.turn()?s:null;draw()}
 const VAL={p:100,n:320,b:330,r:500,q:900,k:0};
 function evalPos(g){let s=0;const b=g.board();for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=b[r][f];if(!p)continue;
@@ -253,25 +242,34 @@ for(let i=a.length-1;i>=0&&i>=a.length-3&&list.length<15;i--){const m=(await(awa
 else{const t=await(await get('https://lichess.org/api/games/user/'+encodeURIComponent(u)+'?max=15&finished=true&perfType=bullet,blitz,rapid,classical,correspondence',{headers:{Accept:'application/x-chess-pgn'}})).text();list=t.split(/\n\n(?=\[Event )/).filter(x=>x.trim())}
 showGames(list.slice(0,15))}catch(e){status(e===404?'ئەم هەژمارە نەدۆزرایەوە':'نەتوانرا یارییەکان بهێنرێن، ئینتەرنێتەکەت بپشکنە')}}
 $('cc').onclick=()=>fetchGames('cc');$('li').onclick=()=>fetchGames('li');
+let net=null;
+const LOCKED=['best','play','review','load','cc','li','undo','redo','first','turn','new','lines','elo','eminus','eplus'];
+function lock(on){for(const id of LOCKED)$(id).disabled=on;$('fjoin').hidden=on;$('froom').hidden=!on}
+function fresh(){game=new Chess();hist=[];future=[];side=null;vs=null;busy=false;changed();flip=!!net&&net.color=='b';refresh()}
+function fsay(t){$('fstate').textContent=t}
+function leave(msg){if(!net)return;const n=net;net=null;try{n.peer.destroy()}catch(e){}lock(false);fresh();fsay(msg||'')}
+function wire(n,conn){n.conn=conn;
+conn.on('open',()=>{if(net!==n)return;n.open=true;fresh();fsay('پەیوەندی کرا ✓ تۆ '+(n.color=='w'?'سپی':'ڕەش')+'یت');$('board').scrollIntoView({behavior:'smooth'})});
+conn.on('data',d=>{if(net!==n||!d)return;if(d.again){fresh();return}
+if(game.turn()==n.color)return;const before=game.fen(),m=game.move({from:d.from,to:d.to,promotion:'q'});if(!m)return;hist.push(before);changed();lastMove=m;refresh()});
+conn.on('close',()=>{if(net===n)leave('هاوڕێکەت ڕۆیشت')})}
+function start(code,host){if(net)return;if(!window.Peer)return fsay('بەشی پەیوەندی بار نەبوو، لاپەڕەکە نوێ بکەرەوە');
+const peer=host?new Peer('ktchess-'+code):new Peer(),n=net={peer,code,color:host?'w':'b',open:false,conn:null};vs=null;$('play').textContent='دژی من یاری بکە';lock(true);fresh();
+fsay('چاوەڕێ بە…');
+peer.on('open',()=>{if(net!==n)return;if(host)fsay('کۆدی ژوور: '+code+' — بینێرە بۆ هاوڕێکەت و چاوەڕێی بکە');else wire(n,peer.connect('ktchess-'+code,{reliable:true}))});
+peer.on('connection',c=>{if(net!==n)return;if(n.conn&&n.conn.open)return c.close();wire(n,c)});
+peer.on('error',e=>{if(net===n&&!(n.open&&e.type=='network'))leave(e.type=='peer-unavailable'?'ژوورێک بەم کۆدە نەدۆزرایەوە':'پەیوەندی سەرکەوتوو نەبوو، دووبارە تاقی بکەرەوە')});
+setTimeout(()=>{if(net===n&&!host&&!n.open)leave('پەیوەندی نەکرا. هەردووکتان Wi-Fi تاقی بکەنەوە')},25000)}
+$('host').onclick=()=>{let c='';for(let i=0;i<6;i++)c+='ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0];start(c,true)};
+$('join').onclick=()=>{const c=$('code').value.trim().toUpperCase();if(c.length!=6)return fsay('کۆدی ٦ پیتی بنووسە');start(c,false)};
+$('invite').onclick=()=>{const u=location.origin+location.pathname+'?room='+net.code;navigator.clipboard.writeText(u).then(()=>fsay('لینک کۆپی کرا ✓ بینێرە بۆ هاوڕێکەت'),()=>fsay(u))};
+$('again').onclick=()=>{if(net&&net.open){net.conn.send({again:1});fresh()}};
+$('leave').onclick=()=>leave();
+{const r=new URLSearchParams(location.search).get('room');if(r){$('friend').open=true;$('code').value=r.toUpperCase();fsay('دوگمەی «چوونە ژوور» دابگرە')}}
 function boot(d){if(d&&d.fen){game.load(d.fen);hist=d.hist||[];future=d.future||[];flip=d.flip;side=d.side||null}refresh()}
 window.claude?.hot?.snapshot(()=>({fen:game.fen(),hist,future,flip,side}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
 window.claude?.use?.('sample').then(s=>{ai=s});
-</script>
-<script>
-{const KEY='AIzaSyBPnEzUyyqhGV2R7yxlU26p_e2Zn3vJlMY',q=document.getElementById('ytq'),res=document.getElementById('ytres'),btn=document.getElementById('ytfind');
-const plain=t=>new DOMParser().parseFromString(t,'text/html').documentElement.textContent;
-async function find(){const v=q.value.trim();if(!v||btn.disabled)return;btn.disabled=true;res.textContent='دەگەڕێم…';
-try{const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=10&q='+encodeURIComponent(v)+'&key='+KEY),d=await r.json();
-if(!r.ok)throw d.error.message;res.textContent=d.items.length?'':'هیچ نەدۆزرایەوە';
-for(const it of d.items){const b=document.createElement('button'),i=document.createElement('img'),t=document.createElement('span');
-b.style.cssText='display:flex;gap:8px;align-items:center;width:100%;margin:6px 0;padding:6px;text-align:start;background:var(--bg)';
-i.src=it.snippet.thumbnails.default.url;i.alt='';i.width=96;t.dir='auto';t.textContent=plain(it.snippet.title);b.append(i,t);
-b.onclick=()=>{const f=document.createElement('iframe');f.src='https://www.youtube.com/embed/'+it.id.videoId+'?autoplay=1&playsinline=1';f.allow='autoplay; encrypted-media; picture-in-picture';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';const box=document.getElementById('ytbox');box.replaceChildren(f);box.scrollIntoView({behavior:'smooth',block:'center'})};
-res.append(b)}}
-catch(e){res.textContent='گەڕان سەرنەکەوت: '+e}
-btn.disabled=false}
-btn.onclick=find;q.onkeydown=e=>{if(e.key==='Enter')find()}}
 </script>
 </body>
 </html>
