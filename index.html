@@ -117,6 +117,10 @@ b:'<path d="M16.500 32c1-4 2.500-5 3-7h6c.5 2 2 3 3 7z"/><path d="M22.500 8c6 5 
 q:'<path d="M15 32l-5-20 7 9 1.500-13 4 12.500 4-12.500L28 21l7-9-5 20z"/><circle cx="10" cy="11" r="2.300"/><circle cx="18.500" cy="7" r="2.300"/><circle cx="26.500" cy="7" r="2.300"/><circle cx="35" cy="11" r="2.300"/><path class="l" d="M15.500 28.500h14"/>',
 k:'<path d="M21 3.500h3V7h3.500v3H24v5h-3v-5h-3.500V7H21z"/><path d="M15 32c-7-8-7-17 0-17 4 0 6.500 2.500 7.500 5 1-2.500 3.500-5 7.500-5 7 0 7 9 0 17z"/><path class="l" d="M15.500 28.500h14"/>'};
 const IMG={};for(const c of 'wb')for(const t in SHAPE){const w=c=='w',svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45" width="180" height="180"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="10" x2="36" y1="0" y2="0"><stop offset="0" stop-color="'+(w?'#fffdf7':'#6b6662')+'"/><stop offset=".45" stop-color="'+(w?'#f4ead6':'#3d3936')+'"/><stop offset="1" stop-color="'+(w?'#c4b091':'#171514')+'"/></linearGradient></defs><style>path,circle,ellipse{fill:url(#g);stroke:'+(w?'#4a3d2c':'#0b0a09')+';stroke-width:1.1;stroke-linejoin:round}.l{fill:none;stroke:'+(w?'#8a7658':'#a59e97')+';stroke-linecap:round}.e{fill:'+(w?'#4a3d2c':'#d8d2cb')+';stroke:none}</style><ellipse cx="23" cy="40" rx="13" ry="2.500" style="fill:#0004;stroke:none"/>'+SHAPE[t]+BASE+'</svg>';IMG[c+t]='data:image/svg+xml,'+encodeURIComponent(svg)}
+const SAN=new Map();
+// the move between two positions, worked out once and remembered
+function sanOf(a,b){const key=a+'>'+b.split(' ')[0];if(!SAN.has(key)){const c=new Chess(a),to=b.split(' ')[0];let hit=null;
+for(const m of c.moves({verbose:true})){c.move({from:m.from,to:m.to,promotion:m.promotion});const same=c.fen().split(' ')[0]==to;c.undo();if(same){hit=m;break}}SAN.set(key,hit)}return SAN.get(key)}
 function draw(){const last=lastMove?[lastMove.from,lastMove.to]:[],b=game.board(),B=$('board');B.textContent='';const tos=sel?game.moves({square:sel,verbose:true}).map(m=>m.to):[];
 for(let i=0;i<64;i++){const j=flip?63-i:i,r=j>>3,f=j%8,s=sq(r,f),p=b[r][f],d=document.createElement('div');
 if((r+f)%2)d.className='d';if(s==sel)d.classList.add('sel');if(tos.includes(s))d.classList.add('to');if(hint.includes(s))d.classList.add('hint');
@@ -386,8 +390,8 @@ function finish(t){over=true;say(t);save()}
 const lock=on=>LOCK.forEach(id=>{const el=$(id);if(el)el.disabled=on});
 const oTap=tap,oEngine=engineMove,oSuggest=suggest,oGrade=grade;
 engineMove=()=>{if(!me)oEngine()};
-suggest=async()=>{if(!me)await oSuggest()};
-grade=async()=>{if(!me)await oGrade()};
+suggest=async()=>{if(!me||train)await oSuggest()};
+grade=async()=>{if(!me||train)await oGrade()};
 const send=m=>{if(conn&&conn.open)conn.send(m)};
 const other=c=>c=='w'?'b':'w';
 const fmt=ms=>{const t=Math.ceil(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
@@ -489,6 +493,28 @@ $('ricon').textContent=win=='d'?'🤝':win==mine?'🏆':'♟️';
 $('rtitle').textContent=win=='d'?'یەکسان':win==mine?'تۆ بردتەوە!':(me?names.op:'کۆمپیوتەر')+' بردیەوە';
 $('rwhy').textContent=why+' • '+Math.ceil(hist.length/2)+' جوڵە';$('rscore').textContent=me?$('oscore').textContent:'';card.style.display='flex'}
 setInterval(judge,500);
+// training mode: help is available only after the other player accepts, and then for both
+let train=false;
+const tbar=document.createElement('div');tbar.className='navrow';tbar.style.cssText='display:none;background:#8a5a00;color:#fff;font-weight:800;text-align:center;border-radius:8px;padding:6px;margin:6px 0';
+const tbtn=document.createElement('button');tbtn.type='button';tbtn.style.cssText='width:100%;margin:6px 0;display:none';
+const task=document.createElement('div');task.className='navrow';task.style.cssText='display:none;text-align:center;border:2px solid var(--acc);border-radius:10px;padding:10px;margin:6px 0';
+task.innerHTML='<p style="margin:0 0 8px">هاوڕێکەت دەیەوێت <b>دۆخی ڕاهێنان</b> بکاتەوە: باشترین جوڵە و تیر بۆ هەردووکتان.</p><button type="button" class="main">قبوڵە</button> <button type="button">نەخێر</button>';
+$('wrap').before(tbar,task);$('oact').before(tbtn);
+function setTrain(on){train=!!on;tbar.style.display=train?'block':'none';tbar.textContent='🎓 دۆخی ڕاهێنان: یارمەتی بۆ هەردووکتان کراوەیە';tbtn.textContent=train?'🎓 کۆتایی بە ڕاهێنان':'🎓 داوای دۆخی ڕاهێنان';task.style.display='none';
+if(me){$('best').disabled=$('lines').disabled=!train;arrow=null;badge=null;hint=[];asked=-1;$('grade').textContent='';draw();if(train)suggest()}}
+tbtn.onclick=()=>{if(!conn||!conn.open)return;if(train){setTrain(false);send({t:'trainOff'})}else{send({t:'trainAsk'});say('داواکە نێردرا، چاوەڕێی قبوڵکردنی هاوڕێکەت بە.');asking=true}};
+let asking=false;
+const[yes,no]=task.querySelectorAll('button');
+yes.onclick=()=>{send({t:'trainYes'});setTrain(true)};no.onclick=()=>{send({t:'trainNo'});task.style.display='none'};
+$('best').addEventListener('click',()=>{if(me&&train){send({t:'hint'});say('هاوڕێکەت ئاگادارکرایەوە کە باشترین جوڵەت داوا کرد.')}});
+const wire1=wire;wire=(c,h)=>{wire1(c,h);c.on('open',()=>{asking=false;setTrain(false);tbtn.style.display='block'});c.on('close',()=>{if(c===conn||!conn){asking=false;setTrain(false);tbtn.style.display='none'}});
+c.on('data',m=>{if(!m||c!==conn||!me)return;
+if(m.t=='trainAsk'){task.style.display='block';beep(880)}
+else if(m.t=='trainYes'&&asking){asking=false;setTrain(true);say('هاوڕێکەت قبوڵی کرد.')}
+else if(m.t=='trainNo'){asking=false;say('هاوڕێکەت قبوڵی نەکرد.')}
+else if(m.t=='trainOff'){setTrain(false);say('دۆخی ڕاهێنان کۆتایی هات.')}
+else if(m.t=='hint'&&train){say('هاوڕێکەت سەیری باشترین جوڵەی کرد.')}})};
+const start1=start;start=(color,m,old)=>{asking=false;setTrain(false);start1(color,m,old);$('best').disabled=$('lines').disabled=true;if(conn&&conn.open)tbtn.style.display='block'};
 const old=store('og');
 if(room){$('ocolor').disabled=$('otime').disabled=true;$('online').open=true;say('پەیوەست دەبیت…');open(join)}
 else if(old){$('online').open=true;hid=old.room;start(old.color,old.min,old);hosting()}}
@@ -561,7 +587,7 @@ const get_=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 const toast=t=>{$('pmsg').textContent=t};
 const copy=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){toast(t)}};
 const pgn=()=>{const g=new Chess(),all=[...hist,game.fen()];if(all[0]!=START)g.load(all[0]),g.header('SetUp','1','FEN',all[0]);
-for(let i=1;i<all.length;i++){const m=g.moves().find(s=>{g.move(s);const same=g.fen().split(' ')[0]==all[i].split(' ')[0];g.undo();return same});if(!m)break;g.move(m)}return g.pgn()};
+for(let i=1;i<all.length;i++){const m=sanOf(all[i-1],all[i]);if(!m||!g.move({from:m.from,to:m.to,promotion:m.promotion}))break}return g.pgn()};
 btn('📋 کۆپیکردنی PGN',()=>copy(pgn(),'PGN کۆپی کرا'));
 btn('📋 کۆپیکردنی FEN',()=>copy(game.fen(),'FEN کۆپی کرا'));
 const toggle=(label,cls)=>{const key='x-'+cls,show=b=>{const on=document.body.classList.contains(cls);b.textContent=label+(on?': داخراو':': کراوە')};
@@ -609,7 +635,7 @@ draw()}
 <script>
 {let shown='';
 function sheet(){const all=[...hist,game.fen(),...future.slice().reverse()],key=all.join('|')+'#'+hist.length;if(key==shown)return;shown=key;const box=$('moves');box.textContent='';
-for(let i=1;i<all.length;i++){const c=new Chess(all[i-1]),san=c.moves().find(s=>{c.move(s);const same=c.fen().split(' ')[0]==all[i].split(' ')[0];c.undo();return same});if(!san)continue;
+for(let i=1;i<all.length;i++){const san=sanOf(all[i-1],all[i])?.san;if(!san)continue;
 const white=all[i-1].split(' ')[1]=='w';if(white||i==1){const n=document.createElement('span');n.textContent=all[i-1].split(' ')[5]+'.';box.append(n);if(!white)box.append(document.createElement('span'))}
 const b=document.createElement('button');b.textContent=san;if(i==hist.length)b.className='cur';
 b.onclick=()=>{if(busy||vs)return;hist=all.slice(0,i);future=all.slice(i+1).reverse();setFen(all[i]);refresh()};box.append(b)}
