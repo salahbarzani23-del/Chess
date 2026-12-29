@@ -69,7 +69,7 @@ b.onclick=()=>{if(p){p.prompt();p=null}else alert('ئایفۆن: لە Safari د�
 <div class="row"><button id="turn"></button><button id="flip">هەڵگەڕاندنەوە</button></div>
 <div class="row"><button id="lines"></button><button id="new">نوێ</button></div>
 <div class="row" dir="ltr"><button id="first">⏮ سەرەتا</button><button id="undo">◀ دواوە</button><button id="redo">پێشەوە ▶</button></div>
-<div class="row"><button id="review">📊 شیکردنەوەی یاری</button></div>
+<div class="row" hidden style="display:none"><button id="review"></button></div>
 <div class="row"><button id="puz">🧩 مەتەڵی ڕۆژانە</button><button id="snd">🔊 دەنگ</button></div>
 <div id="pmsg" style="text-align:center"></div>
 <details id="online"><summary>👥 یاری لەگەڵ هاوڕێ</summary>
@@ -642,5 +642,27 @@ b.onclick=()=>{if(busy||vs)return;hist=all.slice(0,i);future=all.slice(i+1).reve
 const cur=box.querySelector('.cur');if(cur)box.scrollTop=cur.offsetTop-box.offsetTop-90}
 setInterval(sheet,400)}
 </script>
+<style>button.on{background:#2e8b47!important;color:#fff!important}button.off{background:#c0392b!important;color:#fff!important}button.on:disabled,button.off:disabled{opacity:.45}</style>
+<script>
+{// green for switched on, red for switched off
+const state=b=>{const t=b.textContent;
+if(b.id=='snd')return !t.includes('بێدەنگ');
+if(t.includes('چاوبەستراوی'))return false;if(t.includes('داشەکان پیشان'))return true;
+if(t.includes('ڕاهێنان'))return t.includes('کۆتایی')?true:t.includes('داوای')?false:null;
+return /: کراوە$/.test(t)?true:/: داخراو$/.test(t)?false:null};
+const paint=()=>{for(const b of document.querySelectorAll('button')){const s=state(b);b.classList.toggle('on',s===true);b.classList.toggle('off',s===false)}};
+new MutationObserver(paint).observe(document.body,{subtree:true,childList:true,characterData:true});paint()}
+</script>
+<style>#grade{display:none!important}</style>
+<script>grade=async()=>{};badge=null;draw();</script>
+<style>.tw{background:#fff!important;color:#111!important;border:2px solid #f0b44c!important}.tk{background:#000!important;color:#fff!important;border:2px solid #f0b44c!important}
+#status.tw,#status.tk{border-radius:999px;width:fit-content;margin-inline:auto;padding:5px 18px}</style>
+<script>
+{// white chip on White's turn, black chip on Black's turn
+const paint=()=>{for(const id of['status','turn']){const el=document.getElementById(id),t=el.textContent;
+el.classList.toggle('tw',/^نۆرە(ی|:) سپی/.test(t));el.classList.toggle('tk',/^نۆرە(ی|:) ڕەش/.test(t))}};
+for(const id of['status','turn'])new MutationObserver(paint).observe(document.getElementById(id),{childList:true,characterData:true,subtree:true});paint()}
+</script>
+<style>#sheet{padding:6px 10px;font-size:12px}#moves{max-height:96px;gap:2px;grid-template-columns:2em 1fr 1fr;margin-top:4px}#moves button{padding:2px;font-size:12px;border-radius:6px}</style>
 </body>
 </html>
