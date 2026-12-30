@@ -11,7 +11,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-s
 button,label.btn{font:inherit;font-weight:700;border:0;border-radius:10px;background:var(--card);color:var(--ink);padding:11px 8px;text-align:center}
 button.main,label.btn{background:var(--acc);color:#221804}
 button:disabled{opacity:.45}
-[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <link rel="manifest" href="manifest.json">
@@ -93,7 +92,7 @@ b.onclick=()=>{if(p){p.prompt();p=null}else alert('ئایفۆن: لە Safari د�
 <p>یان لینکی YouTube دابنێ:</p>
 <input id="ytlink" dir="ltr" placeholder="لینکی YouTube" autocomplete="off" style="margin-top:10px">
 <button class="main" id="ytplay">لێیبدە</button><div id="ytbox"></div></details>
-<details id="acc"><summary>👤 یارییەکانم (Chess.com / Lichess)</summary>
+<details hidden style="display:none" id="acc" open><summary>👤 یارییەکانم (Chess.com / Lichess)</summary>
 <p>تەنها ناوی هەژمارت بنووسە. وشەی نهێنی پێویست نییە.</p>
 <input id="user" placeholder="ناوی هەژمارت" dir="ltr" autocomplete="off">
 <div class="row"><button id="cc">Chess.com</button><button id="li">Lichess</button></div><div id="games"></div>
@@ -265,7 +264,7 @@ game=c;hist=past;future=[];vs=null;side=name&&(h.White||'').toLowerCase()==name?
 $('play').textContent='دژی من یاری بکە';changed();refresh();$('board').scrollIntoView();$('review').click()};
 function showGames(list){const box=$('games');box.textContent='';if(!list.length)return status('هیچ یارییەک نەدۆزرایەوە');
 for(const g of list){const t=parsePgn(g).h,b=document.createElement('button');b.dir='ltr';b.style.marginBottom='6px';
-b.textContent=(t.White||'?')+' – '+(t.Black||'?')+'  '+(t.Result||'')+'  '+(t.UTCDate||t.Date||'');b.onclick=()=>{$('pgn').value=g;$('load').click();$('board').scrollIntoView({behavior:'smooth'})};box.append(b)}
+b.textContent=(t.White||'?')+' – '+(t.Black||'?')+'  '+(t.Result||'')+'  '+(t.UTCDate||t.Date||'');b.onclick=()=>{$('pgn').value=g;$('load').click();save();$('board').scrollIntoView({behavior:'smooth'})};box.append(b)}
 status('یارییەک هەڵبژێرە')}
 async function get(url,opt){const r=await fetch(url,opt);if(!r.ok)throw r.status;return r}
 async function fetchGames(site){const u=$('user').value.trim();if(!u)return status('ناوی هەژمارت بنووسە');status('یارییەکان دەهێنرێن…');$('games').textContent='';
@@ -458,7 +457,7 @@ $('ocopy').onclick=()=>navigator.clipboard.writeText($('ocode').textContent).the
 [...$('oemoji').children].forEach(b=>b.onclick=()=>{if(!conn||!conn.open)return;send({t:'chat',s:b.textContent});note('تۆ',b.textContent)});
 if(room){$('ojoinbox').style.display='none'}
 const strip=()=>{const d=document.createElement('div');d.className='navrow';d.dir='ltr';d.style.cssText='min-height:24px;font-size:14px;display:flex;align-items:center;flex-wrap:wrap;margin:4px 0';return d},top_=strip(),bot=strip(),turn=document.createElement('div');
-turn.className='navrow';turn.id='oturn';turn.style.cssText='text-align:center;font-weight:800;color:var(--acc);min-height:1.5em';
+turn.className='navrow';turn.style.cssText='text-align:center;font-weight:800;color:var(--acc);min-height:1.5em';
 $('wrap').before(turn,top_);$('wrap').after(bot);
 const START_N={p:8,n:2,b:2,r:2,q:1},V={p:1,n:3,b:3,r:5,q:9};let wasMine=false;
 function extras(){const n={w:{},b:{}},sum={w:0,b:0};for(const row of game.board())for(const p of row)if(p&&p.type!='k'){n[p.color][p.type]=(n[p.color][p.type]||0)+1;sum[p.color]+=V[p.type]}
@@ -516,12 +515,6 @@ else if(m.t=='trainNo'){asking=false;say('هاوڕێکەت قبوڵی نەکرد
 else if(m.t=='trainOff'){setTrain(false);say('دۆخی ڕاهێنان کۆتایی هات.')}
 else if(m.t=='hint'&&train){say('هاوڕێکەت سەیری باشترین جوڵەی کرد.')}})};
 const start1=start;start=(color,m,old)=>{asking=false;setTrain(false);start1(color,m,old);$('best').disabled=$('lines').disabled=true;if(conn&&conn.open)tbtn.style.display='block'};
-// the other scripts need to know whether an online game is on
-Object.defineProperties(window,{me:{get:()=>me,configurable:true},over:{get:()=>over,configurable:true}});
-// online: if a move got lost on the way, send it again
-{const apply=list=>{if(!Array.isArray(list)||list.length<=mv.length)return;for(const x of list.slice(mv.length)){const before=game.fen(),done=game.move(x);if(!done)return;hist.push(before);mv.push(x);changed();lastMove=done}future=[];refresh();save()};
-const w=wire;wire=(c,h)=>{w(c,h);c.on('data',m=>{if(!m||c!==conn||!me)return;if(m.t=='sync'&&m.n<mv.length)send({t:'fix',mv});else if(m.t=='fix'&&!over)apply(m.mv)})};
-setInterval(()=>{if(me&&conn&&conn.open&&!over)send({t:'sync',n:mv.length})},3000)}
 const old=store('og');
 if(room){$('ocolor').disabled=$('otime').disabled=true;$('online').open=true;say('پەیوەست دەبیت…');open(join)}
 else if(old){$('online').open=true;hid=old.room;start(old.color,old.min,old);hosting()}}
@@ -724,7 +717,7 @@ $('anl').onclick=()=>{if(online())return say('لە یاریی ئۆنلایندا
 
 // mate in two
 const M2=["R7/8/6p1/1k4K1/4p2Q/2P2Q2/8/8 w - - 0 1", "8/4Q3/4B3/8/7p/2k1K3/2P2Np1/8 w - - 0 1", "5k2/3p4/NR4K1/8/2p3P1/8/2B5/8 w - - 0 1", "8/3N4/2QQp3/8/2P5/6pk/8/3K4 w - - 0 1", "5BB1/8/5p2/8/3pK3/Q7/7P/1k6 w - - 0 1", "5k1N/8/2p5/8/8/3P2R1/1p2K3/Q7 w - - 0 1", "1K6/1p3Q2/N7/k7/2R5/4P3/2p5/8 w - - 0 1", "Q7/2Pk4/8/4p3/1p4K1/8/6N1/Q7 w - - 0 1", "5Q2/4K3/8/1pp4k/P6B/8/8/4B3 w - - 0 1", "K1Q5/8/8/5pR1/4P3/8/2Q1pk2/8 w - - 0 1", "6Q1/k1p5/p7/2NNP3/8/8/4K3/8 w - - 0 1", "8/8/3kp3/1p4N1/2P5/4Q3/7K/Q7 w - - 0 1", "8/4p3/2R1K3/B7/3k3p/8/N3P3/8 w - - 0 1", "1k6/8/1p5R/8/2p4P/3B3Q/K7/8 w - - 0 1", "8/8/3R4/4p1P1/p2R1B2/7k/8/7K w - - 0 1", "4N3/3P4/1K3Q2/7Q/3p2p1/8/8/3k4 w - - 0 1", "3R4/Q3p3/1p6/1R6/7k/3K4/5P2/8 w - - 0 1", "8/3Q4/1k6/3p2Q1/4p3/3P4/8/1K3N2 w - - 0 1", "4k3/Q2p3B/8/6K1/p6P/8/B7/8 w - - 0 1", "1k6/8/2RN4/P5p1/2Rp4/8/8/1K6 w - - 0 1"];
-let q=null,num=get('x-m2',0),seen=0;window.endM2=()=>{q=null};
+let q=null,num=get('x-m2',0),seen=0;
 const mateIn1=g=>g.moves().some(m=>{g.move(m);const r=g.in_checkmate();g.undo();return r});
 const forced=g=>!g.game_over()&&g.moves().every(m=>{g.move(m);const r=mateIn1(g);g.undo();return r});
 const position=f=>{game=new Chess(f);hist=[];future=[];vs=null;side=null;flip=false;busy=false;changed();refresh();seen=0};
@@ -861,6 +854,10 @@ setInterval(()=>{const end=!puzzle&&hist.length>0&&!future.length&&(game.game_ov
 <script>
 // speed: work out end-of-game checks once per position, not several times a second
 {const C=window.Chess;window.Chess=function(f){const g=f===undefined?new C():new C(f);for(const n of['game_over','in_draw','in_threefold_repetition']){const run=g[n];let k,v;g[n]=()=>{const now=g.fen();if(now!==k){k=now;v=run()}return v}}return g}}
+// online: if a move got lost on the way, send it again
+{const apply=list=>{if(!Array.isArray(list)||list.length<=mv.length)return;for(const x of list.slice(mv.length)){const before=game.fen(),done=game.move(x);if(!done)return;hist.push(before);mv.push(x);changed();lastMove=done}future=[];refresh();save()};
+const w=wire;wire=(c,h)=>{w(c,h);c.on('data',m=>{if(!m||c!==conn||!me)return;if(m.t=='sync'&&m.n<mv.length)send({t:'fix',mv});else if(m.t=='fix'&&!over)apply(m.mv)})};
+setInterval(()=>{if(me&&conn&&conn.open&&!over)send({t:'sync',n:mv.length})},3000)}
 </script>
 <style>
 :root{--bg:#262421;--card:#35322f;--acc:#81b64c}
@@ -884,7 +881,7 @@ body.big>#home{display:none!important}
 {const get=()=>{try{return JSON.parse(localStorage.getItem('stats'))||{}}catch(e){return{}}},put=v=>{try{localStorage.setItem('stats',JSON.stringify(v))}catch(e){}};
 const day=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/864e5);
 const h=document.createElement('div');h.id='home';
-h.innerHTML='<h1>♞ شەتڕەنج</h1><p id="hstat" style="text-align:center"></p><div class="g"><button data-a="friend">👥\nیاری لەگەڵ هاوڕێ</button><button data-a="cpu">🤖\nدژی کۆمپیوتەر</button><button data-a="puz">🧩\nمەتەڵی ڕۆژانە</button><button data-a="board">🔍\nتەختە و شیکردنەوە</button></div><footer><button id="hplay" class="main" data-a="friend">یاری بکە<small style="display:block;font-size:.8rem">👥 ژوور دروست بکە یان بچۆ ژوور</small></button><nav><button data-a="home">♟️\nسەرەکی</button><button data-a="puz">🧩\nمەتەڵ</button><button data-a="friend">👥\nهاوڕێ</button><button data-a="board">☰\nزیاتر</button></nav></footer>';
+h.innerHTML='<h1>♞ شەتڕەنج</h1><p id="hstat" style="text-align:center"></p><div class="g"><button data-a="friend">👥\nیاری لەگەڵ هاوڕێ</button><button data-a="cpu">🤖\nدژی کۆمپیوتەر</button><button data-a="puz">🧩\nمەتەڵی ڕۆژانە</button><button data-a="board">🔍\nتەختە و شیکردنەوە</button></div><footer><button id="hplay" class="main" data-a="cpu">یاری بکە</button><nav><button data-a="home">♟️\nسەرەکی</button><button data-a="puz">🧩\nمەتەڵ</button><button data-a="friend">👥\nهاوڕێ</button><button data-a="board">☰\nزیاتر</button></nav></footer>';
 const hb=document.createElement('button');hb.id='hbtn';hb.textContent='🏠';document.body.append(h,hb);
 const show=on=>{h.style.display=on?'block':'none';hb.hidden=on;if(on){const t=get(),st=t.last>=day()-1?t.streak:0;$('hstat').textContent='🔥 '+(st||0)+' ڕۆژ  •  بردنەوە '+(t.w||0)+'  •  دۆڕان '+(t.l||0)+'  •  یەکسان '+(t.d||0)}};
 hb.onclick=()=>show(true);
@@ -906,13 +903,10 @@ body:not(.big)>h1{font-size:1.1rem;line-height:44px;margin:0 0 4px}
 body:not(.big) #wrap{margin-inline:-12px}
 body:not(.big) #board{border-radius:0}
 body:not(.big) #grade:empty{display:none}
-body[data-v] :where(#acc,#inst,#music,#extra,#more,#online,#tools,#pal,#pill,#evb,#tbar,.navrow:not(#result),#elobox,#engine,#sheet,#explain,#greview,.row:has(>#best),.row:has(>#turn),.row:has(>#lines),.row:has(>#undo),.row:has(>#snd)){display:none!important}
+body[data-v] :is(#inst,#music,#extra,#more,#online,#tools,#pal,#pill,#evb,#tbar,.navrow,#elobox,#engine,#sheet,#explain,#greview,.row:has(>#best),.row:has(>#turn),.row:has(>#lines),.row:has(>#undo),.row:has(>#snd)){display:none!important}
 body[data-v=cpu] :is(.row:has(>#best),.row:has(>#undo),.row:has(>#lines),.row:has(>#turn)){display:grid!important}
 body[data-v=cpu] :is(#elobox){display:grid!important}
-body[data-v=cpu] :is(#engine,#sheet,#explain:not(:empty),#greview:not([hidden])){display:block!important}
-body[data-v=friend] :is(#oturn,#explain:not(:empty),#greview:not([hidden])){display:block!important}
-body[data-v=friend]:has(#tbar[style*=block]) .row:has(>#best){display:grid!important}
-body[data-v=friend] #play{display:none!important}
+body[data-v=cpu] :is(#engine,#sheet){display:block!important}
 body[data-v=anl] :is(.row:has(>#best),.row:has(>#turn),.row:has(>#lines),.row:has(>#undo),#tools,#elobox){display:grid!important}
 body[data-v=anl] :is(#engine,#sheet,#pill,#evb,#explain:not(:empty),#greview:not([hidden])){display:block!important}
 body[data-v=anl] #pal[style*=grid]{display:grid!important}
@@ -920,24 +914,16 @@ body[data-v=friend] #online{display:block!important}
 body[data-v=friend] :is(#tbar[style*=block],.navrow[style*=block]){display:block!important}
 body[data-v=puz] .row:has(>#snd),body[data-v=more] .row:has(>#snd){display:grid!important}
 body[data-v=puz] .row:has(>#snd)>:not(#puz),body[data-v=more] #puz{display:none!important}
-body[data-v=more] :is(#inst:not([style*=none]),#acc,#music,#extra,#more){display:block!important}
+body[data-v=more] :is(#inst:not([style*=none]),#music,#extra,#more){display:block!important}
 body[data-v=more] :is(#grade,#vclock){display:none!important}
 </style>
 <script>
 {const names={cpu:'🤖 دژی کۆمپیوتەر',friend:'👥 یاری لەگەڵ هاوڕێ',puz:'🧩 مەتەڵی ڕۆژانە',anl:'🔍 تەختە و شیکردنەوە',more:'⚙️ ڕێکخستن'};
 const view=v=>{document.body.dataset.v=v;document.querySelector('body>h1').textContent=names[v];
 if(v=='friend')$('online').open=true;if(v=='more')$('extra').open=$('more').open=true;
-setTimeout(()=>{if(v=='friend'&&!me)$('online').scrollIntoView();else scrollTo(0,0)},50)};
-// remember the game before a puzzle, and bring it back when leaving the puzzle
-let kept=null;
-const keep=()=>{if(kept||busy||$('oact').hidden===false)return;kept={fen:game.fen(),hist:hist.slice(),future:future.slice(),vs,side,flip,lastMove}};
-for(const id of['puz','m2'])$(id).addEventListener('click',keep,true);
-const leave=()=>{if(!kept)return;const k=kept;kept=null;puzzle=null;window.endM2();busy=false;game=new Chess(k.fen);hist=k.hist;future=k.future;vs=k.vs;side=k.side;flip=k.flip;changed();lastMove=k.lastMove;
-$('pmsg').textContent='';$('play').textContent=vs?'وەستاندنی یاری':'دژی من یاری بکە';refresh();if(vs&&game.turn()!=vs&&!game.game_over())engineMove()};
-for(const id of['load','greview'])$(id).addEventListener('click',()=>{if(id=='greview'||hist.length){kept=null;view('anl')}});
+setTimeout(()=>scrollTo(0,0),50)};
 const home=$('home');home.querySelector('nav button:last-child').dataset.a='more';
 home.querySelector('nav button:last-child').textContent='⚙️\nڕێکخستن';
-home.addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(a&&a!='home'&&a!='puz')leave()},true);
 home.addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;const v={cpu:'cpu',friend:'friend',puz:'puz',board:'anl',more:'more'}[a];if(v)view(v)});
 $('anl').addEventListener('click',()=>view('anl'));$('m2').addEventListener('click',()=>view('puz'));
 $('saved').addEventListener('click',e=>{if(e.target.closest('button'))view('cpu')});
