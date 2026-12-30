@@ -781,22 +781,7 @@ addEventListener('pointermove',e=>{if(!drag)return;if(!drag.moved){if(Math.hypot
 addEventListener('pointerup',()=>{if(drag&&drag.moved)dragged=Date.now();stop()},true);
 addEventListener('pointercancel',stop)}
 </script>
-<style>
-#home{position:fixed;inset:0;z-index:50;background:#141a24;overflow-y:auto;padding:20px;display:flex;flex-direction:column;justify-content:center;gap:14px}
-#home[hidden]{display:none}#home h2{text-align:center;margin:0}
-#home button,#home a{display:block;width:100%;max-width:420px;margin-inline:auto;box-sizing:border-box;font:800 1.4rem system-ui;text-align:center;text-decoration:none;color:#eef2f8;background:#1f2836;border:2px solid #f0b44c;border-radius:18px;padding:22px}
-#home span{display:block;font-size:3rem}
-#gohome{display:block;width:100%;margin:0 0 10px}
-</style>
-<div id="home"><h2>یارییەک هەڵبژێرە</h2>
-<button type="button" id="gochess"><span>♞</span>شەتڕەنج</button>
-<a href="domino.html"><span>🁫</span>دۆمینە</a>
-<a href="konkan.html"><span>🀄</span>کۆنکان</a></div>
-<script>
-{const h=document.getElementById('home'),back=document.createElement('button');back.id='gohome';back.textContent='🏠 یارییەکان';document.body.prepend(back);
-h.hidden=location.search.includes('room=')||location.hash=='#chess';
-document.getElementById('gochess').onclick=()=>{h.hidden=true};back.onclick=()=>{h.hidden=false;scrollTo(0,0)}}
-</script>
+
 <style>[data-th="3"] #board div:not(.d,.sel,.last,.hint){background:#eadcf5}[data-th="3"] #board div.d:not(.sel,.last,.hint){background:#7d5a9e}[data-th="4"] #board div:not(.d,.sel,.last,.hint){background:#f6dede}[data-th="4"] #board div.d:not(.sel,.last,.hint){background:#a8505a}[data-th="5"] #board div:not(.d,.sel,.last,.hint){background:#d9dde1}[data-th="5"] #board div.d:not(.sel,.last,.hint){background:#59626d}
 </style>
 <script>
