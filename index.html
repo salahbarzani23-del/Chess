@@ -495,7 +495,7 @@ $('rwhy').textContent=why+' • '+Math.ceil(hist.length/2)+' جوڵە';$('rscore
 setInterval(judge,500);
 // training mode: help is available only after the other player accepts, and then for both
 let train=false;
-const tbar=document.createElement('div');tbar.className='navrow';tbar.style.cssText='display:none;background:#8a5a00;color:#fff;font-weight:800;text-align:center;border-radius:8px;padding:6px;margin:6px 0';
+const tbar=document.createElement('div');tbar.className='navrow';tbar.id='tbar';tbar.style.cssText='display:none;background:#8a5a00;color:#fff;font-weight:800;text-align:center;border-radius:8px;padding:6px;margin:6px 0';
 const tbtn=document.createElement('button');tbtn.type='button';tbtn.style.cssText='width:100%;margin:6px 0;display:none';
 const task=document.createElement('div');task.className='navrow';task.style.cssText='display:none;text-align:center;border:2px solid var(--acc);border-radius:10px;padding:10px;margin:6px 0';
 task.innerHTML='<p style="margin:0 0 8px">هاوڕێکەت دەیەوێت <b>دۆخی ڕاهێنان</b> بکاتەوە: باشترین جوڵە و تیر بۆ هەردووکتان.</p><button type="button" class="main">قبوڵە</button> <button type="button">نەخێر</button>';
@@ -560,7 +560,7 @@ document.body.append(box)}
 let th=0;try{th=+localStorage.getItem('th')||0}catch(e){}
 const theme=document.createElement('button');theme.textContent='🎨 ڕەنگی تەختە';
 $('snd').parentNode.append(theme);document.body.dataset.th=th;
-theme.onclick=()=>{th=(th+1)%3;document.body.dataset.th=th;try{localStorage.setItem('th',th)}catch(e){}};
+theme.onclick=()=>{th=(th+1)%6;document.body.dataset.th=th;try{localStorage.setItem('th',th)}catch(e){}};
 ['new','play'].forEach(id=>$(id).addEventListener('click',()=>beep('start')));
 let lastT='';setInterval(()=>{const t=$('cme').textContent,m=t.match(/ 0:(\d\d)$/);if(t!=lastT&&m&&+m[1]>0&&+m[1]<=10&&!$('oclock').hidden)beep('low');lastT=t},250);
 draw()}
@@ -796,6 +796,69 @@ addEventListener('pointercancel',stop)}
 {const h=document.getElementById('home'),back=document.createElement('button');back.id='gohome';back.textContent='🏠 یارییەکان';document.body.prepend(back);
 h.hidden=location.search.includes('room=')||location.hash=='#chess';
 document.getElementById('gochess').onclick=()=>{h.hidden=true};back.onclick=()=>{h.hidden=false;scrollTo(0,0)}}
+</script>
+<style>[data-th="3"] #board div:not(.d,.sel,.last,.hint){background:#eadcf5}[data-th="3"] #board div.d:not(.sel,.last,.hint){background:#7d5a9e}[data-th="4"] #board div:not(.d,.sel,.last,.hint){background:#f6dede}[data-th="4"] #board div.d:not(.sel,.last,.hint){background:#a8505a}[data-th="5"] #board div:not(.d,.sel,.last,.hint){background:#d9dde1}[data-th="5"] #board div.d:not(.sel,.last,.hint){background:#59626d}
+</style>
+<script>
+{let seen='';new MutationObserver(()=>{const f=game.fen();if(f!=seen&&seen&&game.in_check())setTimeout(()=>beep(880),180);seen=f}).observe($('board'),{childList:true})}
+</script>
+<style>
+#pill{width:fit-content;margin:4px auto;padding:3px 14px;border-radius:99px;background:var(--card);font-size:.85rem}
+#evb{position:absolute;left:0;top:0;bottom:0;width:8px;background:#333;z-index:3;pointer-events:none}
+#evw{position:absolute;left:0;bottom:0;width:100%;height:50%;background:#f4f4f4;transition:height .4s}
+#wrap{position:relative;padding-left:11px}#wrap #arrow{left:11px;width:calc(100% - 11px)}
+#tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0;direction:ltr}
+#tools button{padding:10px 2px;font-size:1.3rem}#tools small{display:block;font-size:.65rem}
+#tools button.on{outline:2px solid #4cc38a;background:#1d5a41;color:#fff}
+#pal{display:none;grid-template-columns:repeat(7,1fr);gap:4px;direction:ltr;margin:8px 0}#pal button{padding:6px 0;font-size:1.5rem;min-width:0}#pal button.on{outline:2px solid #4cc38a}
+</style>
+<script>
+{const auto={w:false,b:false};let an=false,edit=false,pick='P',done='',working=false;
+const online=()=>$('oact').hidden===false;
+// online: help works only while both players have accepted training mode
+const locked=()=>online()&&$('tbar').style.display!='block';
+const ask=()=>alert('سەرەتا لە بەشی «یاری لەگەڵ هاوڕێ» دوگمەی «🎓 داوای دۆخی ڕاهێنان» دابگرە و هاوڕێکەت قبوڵی بکات.');
+const div=(id,h)=>{const d=document.createElement('div');d.id=id;d.innerHTML=h||'';return d};
+const pill=div('pill'),bar=div('evb','<div id="evw"></div>'),tools=div('tools'),pal=div('pal');
+$('wrap').before(pill);$('wrap').append(bar);$('wrap').after(tools,pal);
+const btn=(box,icon,label,fn)=>{const b=document.createElement('button');b.type='button';b.innerHTML=icon+(label?'<small>'+label+'</small>':'');b.onclick=()=>fn(b);box.append(b);return b};
+const state=()=>{const on=auto.w||auto.b;pill.textContent=edit?'✏️ دەستکاری':on?'● یاری خۆکار':an?'● شیکردنەوە':'● وەستاو';
+A.classList.toggle('on',an);W.classList.toggle('on',auto.w);B.classList.toggle('on',auto.b);E.classList.toggle('on',edit)};
+const stop=()=>{an=auto.w=auto.b=false;arrow=null;drawArrow();done='';state()};
+function flipAuto(c){if(edit)return;if(locked())return ask();if(online()){if(c!=vs)return alert('لە یاری ئۆنلایندا تەنها ڕەنگی خۆت دەتوانیت خۆکار بکەیت.')}else if(vs)$('play').click();auto[c]=!auto[c];done='';state();run()}
+async function run(){if(working||busy||edit||(vs&&!online())||locked()||!(an||auto[game.turn()]))return;
+const fen=game.fen();if(fen==done||game.game_over()||problem())return;working=true;done=fen;
+try{let r=await sfMove(fen,20,700);
+if(game.fen()!=fen||(vs&&!online())||locked()||edit||!(an||auto[game.turn()])){done='';return}
+if(!r){const x=bestMove(700);r={from:x.m.from,to:x.m.to,promotion:x.m.promotion,val:x.val}}
+const v=game.turn()=='w'?r.val:-r.val;$('evw').style.height=Math.max(3,Math.min(97,50+v/20))+'%';
+arrow=[r.from,r.to];drawArrow();
+if(auto[game.turn()]){await new Promise(o=>setTimeout(o,700));
+if(game.fen()!=fen||!auto[game.turn()]||locked()||edit||(online()&&game.turn()!=vs)){done='';return}
+if(online()){sel=null;tap(r.from);tap(r.to)}else{const m=game.move({from:r.from,to:r.to,promotion:r.promotion||'q'});if(m){hist.push(fen);future=[];changed();lastMove=m;refresh()}}}}
+finally{working=false;setTimeout(run,100)}}
+const A=btn(tools,'🔍','شیکردنەوە',()=>{if(edit)return;if(locked())return ask();an=!an;done='';if(!an){arrow=null;drawArrow()}state();run()});
+const W=btn(tools,'♘','خۆکار سپی',()=>flipAuto('w'));
+const B=btn(tools,'♞','خۆکار ڕەش',()=>flipAuto('b'));
+btn(tools,'➕','یاری نوێ',()=>{if(online()||edit)return;if(!confirm('یارییەکی نوێ دەست پێ بکەیت؟'))return;stop();$('new').click();$('evw').style.height='50%'});
+btn(tools,'⇅','هەڵگەڕاندن',()=>$('flip').click());
+btn(tools,'📷','سکان',()=>{if(!online())$('file').click()});
+const E=btn(tools,'✏️','دەستکاری',()=>{if(online()||(busy&&!edit))return;
+if(!edit){if(vs)$('play').click();stop();edit=true;busy=true;pal.style.display='grid'}
+else{const f=fenFrom(game.fen().split(' ')[0],game.turn());edit=false;busy=false;pal.style.display='none';if(f){game.load(f);hist=[];future=[];changed()}refresh(problem()||'')}state()});
+btn(tools,'📥','هێنان',()=>{if(online())return;if(edit||busy)return;const t=(prompt('FEN یان PGN لێرە دابنێ:')||'').trim();if(!t)return;const g=new Chess(),h=[];
+if(!g.load(t)){if(!g.load_pgn(t,{sloppy:true}))return alert('دەقەکە دروست نییە.');const r=new Chess(),head=g.header();if(head.FEN)r.load(head.FEN);for(const m of g.history()){h.push(r.fen());r.move(m)}}
+stop();if(vs)$('play').click();game=g;hist=h;future=[];changed();refresh()});
+for(const k of 'KQRBNPxkqrbnp'){const icon=k=='x'?'🗑️':({k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}[k.toLowerCase()]+'\uFE0E');
+const b=btn(pal,icon,'',b=>{pick=k;for(const c of pal.children)c.classList.toggle('on',c==b)});
+if(k!='x')b.style.cssText=k==k.toUpperCase()?'background:#ddd;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000':'background:#ddd;color:#000';
+if(k=='P')b.classList.add('on')}
+$('board').addEventListener('click',e=>{if(!edit)return;e.stopImmediatePropagation();e.preventDefault();
+const d=e.target.closest('#board>div');if(!d)return;const i=[...$('board').children].indexOf(d),j=flip?63-i:i,s=sq(j>>3,j%8);
+game.remove(s);if(pick!='x')game.put({type:pick.toLowerCase(),color:pick==pick.toUpperCase()?'w':'b'},s);changed();draw()},true);
+$('board').addEventListener('pointerdown',e=>{if(edit)e.stopImmediatePropagation()},true);
+new MutationObserver(()=>{if((locked()&&(an||auto.w||auto.b))||(online()&&edit)){if(edit)busy=false;edit=false;pal.style.display='none';stop()}if(vs&&!online()&&(auto.w||auto.b||an))stop();run()}).observe($('board'),{childList:true});
+state()}
 </script>
 </body>
 </html>
