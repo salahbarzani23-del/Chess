@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl"><head><meta charset="utf-8"><title>کۆنکان</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#141a24">
+<style>
+body{margin:0 auto;max-width:460px;padding:8px;background:#141a24;color:#eef2f8;font-family:system-ui,sans-serif;text-align:center}
+a,button{font:inherit;font-weight:700;border:0;border-radius:10px;background:#1f2836;color:#eef2f8;padding:9px 8px;text-decoration:none;display:inline-block}
+button.main{background:#f0b44c;color:#221804}button:disabled{opacity:.4}
+.felt{background:#1d5c3f;border-radius:12px;padding:8px;margin:6px 0}
+.seat{font-size:.85rem;margin:2px 0;text-align:start}
+.meld{display:inline-flex;direction:ltr;gap:2px;background:#0003;border:1px solid #ffffff55;border-radius:6px;padding:3px;margin:2px;cursor:pointer}
+.tile{width:28px;height:40px;background:#f7f1e1;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:1.05rem;box-shadow:0 2px 3px #0008;direction:ltr}
+.c0{color:#d32f2f}.c1{color:#111}.c2{color:#1565c0}.c3{color:#e08a00}
+.tile.okey{outline:2px dashed #8e24aa}
+.mid{display:flex;justify-content:center;gap:22px;font-size:.8rem}.mid .tile{display:flex;margin:3px auto}
+#rack{direction:ltr;display:grid;grid-template-columns:repeat(9,1fr);gap:3px;background:#8b5a2b;padding:6px;border-radius:10px}
+#rack button{padding:0;background:none;height:46px}#rack .tile{width:100%;height:100%}
+#rack button.sel .tile{transform:translateY(-6px);outline:3px solid #2f9bff}
+#msg{font-weight:800;min-height:1.5em;margin:6px 0}
+.row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:6px 0}
+details{background:#1f2836;border-radius:10px;padding:10px;text-align:start;line-height:1.8}
+#net details{background:#1f2836;border-radius:10px;padding:10px;margin:8px 0}#net input{box-sizing:border-box;width:100%;font:inherit;text-align:center;border-radius:8px;padding:8px;margin:6px 0}#ncode{font:900 2rem monospace;letter-spacing:5px;color:#f0b44c}
+</style></head><body>
+<a href="index.html">🏠 یارییەکان</a>
+<h3>🀄 کۆنکان</h3>
+<div id="net"></div><div id="score"></div>
+<div class="felt"><div id="seats"></div><div class="mid">
+<div>ژێرەوە<div class="tile" id="deck" style="color:#111"></div></div><div>کەپ<div id="cap"></div></div><div>فڕێدراو<div id="disc"></div></div></div></div>
+<div id="msg"></div><div id="pend"></div><div id="rack"></div>
+<div class="row"><button class="main" id="take">ڕاکێشان</button><button class="main" id="grab">فڕێدراوەکە ببە</button><button class="main" id="throw">فڕێدان</button></div>
+<div class="row"><button class="main" id="add">کۆمەڵە دابنێ</button><button class="main" id="open">کردنەوە</button><button id="back">گەڕاندنەوە</button></div>
+<div class="row"><button id="sc">ڕیز بە ڕەنگ</button><button id="sn">ڕیز بە ژمارە</button><button id="next">دەستی نوێ</button></div>
+<details><summary>📖 یاسا</summary>
+<p>دوو تیم: تۆ و هاوتاکەت (سەرەوە). لە نۆرەتدا پارچەیەک ببە، ئەگەر ویستت کۆمەڵە دابنێ، پاشان یەکێک فڕێ بدە.</p>
+<p>کۆمەڵە ٣ تا ٥ پارچەیە: هەمان ژمارە بە ڕەنگی جیاواز، یان ژمارەی بەدوای یەک بە هەمان ڕەنگ.</p>
+<p>کردنەوە بە ٨١ خاڵە (٦١ ئەگەر هاوتاکەت یان یەک نەیار کردبێتیەوە). پارچەکان هەڵبژێرە، «کۆمەڵە دابنێ»، کە گەیشتە ژمارەکە «کردنەوە».</p>
+<p>دوای کردنەوە: پارچەیەک هەڵبژێرە و دەست لە کۆمەڵەیەک بدە بۆ زیادکردن، یان بۆ وەرگرتنی جۆکەر بە پارچە ڕاستەقینەکەی.</p>
+<p>کۆنکانی تەواو: ١٤ پارچەی هەمان ڕەنگ لە ١ تا ١٣ و پاشان ١ (بێ کردنەوە). پارچەی پانزەیەم هەڵبژێرە و «فڕێدان» دابگرە: <b>٦٠٠ خاڵ</b> لەسەر تیمی نەیار دەنووسرێت.</p>
+<p>جۆکەر (هێڵی مۆر) یەک ژمارە خوار کەپە بە هەمان ڕەنگ. حەوت دەست؛ تیمی خاوەن کەمترین سزا دەباتەوە.</p></details>
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+<script src="net.js"></script>
+<script>
+const $=id=>document.getElementById(id),BASE=['تۆ','ڕێبین','شیلان','هێمن'];
+let S,seat=0,sel=[],timer,net;
+const isOk=t=>!t.f&&t.c==S.ok.c&&t.n==S.ok.n,real=t=>t.f?S.ok:t;
+// returns {tiles (ordered), pts, run, c, s} for a legal meld, else null
+function arrange(ts){const L=ts.length;if(L<3||L>5)return null;
+const J=ts.filter(isOk),R=ts.filter(t=>!isOk(t));if(J.length>1&&L==3)return null;if(!R.length)return null;
+let best=null;const a=real(R[0]);
+if(L<=4&&R.every(t=>real(t).n==a.n)&&new Set(R.map(t=>real(t).c)).size==R.length)best={tiles:ts.slice(),pts:a.n*L,run:false,n:a.n};
+if(R.every(t=>real(t).c==a.c))for(let s=1;s+L-1<=14;s++){const e=s+L-1,slot=Array(L);let good=true;
+for(const t of R){let v=real(t).n;if(v==1&&(1<s||slot[0]))v=14;if(v<s||v>e||slot[v-s]){good=false;break}slot[v-s]=t}
+if(!good)continue;let j=0;for(let i=0;i<L;i++)if(!slot[i])slot[i]=J[j++];let pts=0;for(let v=s;v<=e;v++)pts+=v;
+if(!best||pts>best.pts)best={tiles:slot,pts,run:true,c:a.c,s}}
+return best}
+// best set of disjoint melds in a hand
+function solve(h){const C=[];const rec=(start,pick,mask)=>{if(pick.length>=3){const m=arrange(pick);if(m)C.push({mask,m,len:pick.length})}if(pick.length<5)for(let i=start;i<h.length;i++){
+if(pick.length){const f=pick.find(t=>!isOk(t)),t=h[i];if(f&&!isOk(t)&&real(f).c!=real(t).c&&real(f).n!=real(t).n)continue}rec(i+1,[...pick,h[i]],mask|1<<i)}};rec(0,[],0);
+const by=h.map((_,i)=>C.filter(x=>x.mask&1<<i&&!(x.mask&((1<<i)-1))));const memo=new Map();
+const go=mask=>{if(!mask)return{v:0,pts:0,list:[]};let r=memo.get(mask);if(r)return r;const i=31-Math.clz32(mask&-mask);r=go(mask&~(1<<i));
+for(const x of by[i])if((x.mask&mask)==x.mask){const q=go(mask&~x.mask),v=q.v+x.m.pts+x.len*100;if(v>r.v)r={v,pts:q.pts+x.m.pts,list:[x.m,...q.list]}}memo.set(mask,r);return r};
+return go((1<<h.length)-1)}
+function need(p){const mate=(p+2)%4,opp=[(p+1)%4,(p+3)%4];if(opp.every(o=>S.opened[o]))return Math.max(...opp.map(o=>S.opened[o]))+1;
+return S.opened[mate]||opp.some(o=>S.opened[o])?61:81}
+const isGuest=()=>!!net&&net.role=='guest';
+const isBot=p=>p!=0&&!(net&&net.role=='host'&&net.alive(p));
+function deal(){const round=!S||S.round>=7?1:S.round+1,pen=!S||S.round>=7?[0,0]:S.pen,names=S?S.names:BASE.slice(),captain=S?S.captain:Math.random()*4|0;
+const all=[];for(let k=0;k<2;k++)for(let c=0;c<4;c++)for(let n=1;n<=13;n++)all.push({c,n});
+const shuffle=()=>{for(let i=all.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[all[i],all[j]]=[all[j],all[i]]}};
+shuffle();const cap=all.pop(),ok={c:cap.c,n:(cap.n+11)%13+1};all.push({f:true},{f:true});shuffle();all.forEach((t,i)=>t.i=i);
+S={round,pen,names,captain,cap,ok,deck:all,hands:null,melds:[],opened:[0,0,0,0],discard:[[],[],[],[]],turn:captain,drawn:true,over:false,pending:[],grabbed:null,end:null,note:null};
+S.hands=[0,1,2,3].map(p=>all.splice(0,p==captain?15:14));sel=[];update()}
+const addMeld=(p,m)=>S.melds.push({p,...m});
+// add one tile to a table meld, or swap it for a joker
+function extend(p,m,t){if(m.full)return false;const hand=S.hands[p],j=m.tiles.findIndex(isOk);
+if(j>=0&&!isOk(t)){const tiles=m.tiles.slice();tiles[j]=t;const n=arrange(tiles),r=real(t);
+const exact=n&&(m.run?n.run&&n.s==m.s&&tiles.every((x,i)=>x===n.tiles[i]):!n.run&&r.n==m.n);
+if(exact){hand.splice(hand.indexOf(t),1,m.tiles[j]);Object.assign(m,n);return true}}
+if(hand.length<2)return false;const n=arrange([...m.tiles,t]);if(!n||(m.run!==n.run))return false;hand.splice(hand.indexOf(t),1);Object.assign(m,n);return true}
+const value=t=>isOk(t)?25:real(t).n;
+// 14 tiles of one colour running 1 to 13 and then 1 again: returns them in order (jokers fill gaps)
+function fullRun(ts){if(ts.length!=14)return null;for(let c=0;c<4;c++){const slot=Array(14);
+if(!ts.filter(t=>!isOk(t)).every(t=>{const r=real(t);if(r.c!=c)return false;let i=r.n-1;if(r.n==1&&slot[0])i=13;if(slot[i])return false;slot[i]=t;return true}))continue;
+const jokers=ts.filter(isOk);for(let i=0;i<14;i++)if(!slot[i])slot[i]=jokers.pop();return slot}return null}
+function winFull(p,t){const run=fullRun(S.hands[p].filter(x=>x!==t));if(!run||S.opened[p])return false;
+S.hands[p].splice(0);S.discard[p].push(t);S.pending=[];S.melds.push({p,tiles:run,run:true,full:true});finish(p,'full');return true}
+function finish(w,konkan){S.over=true;const lose=1-w%2;let total=0;for(const p of[lose,lose+2])if(konkan!='full')total+=S.opened[p]?S.hands[p].reduce((s,t)=>s+value(t),0):(konkan?200:100);if(konkan=='full')total=600;
+S.pen[lose]+=total;S.end={w,konkan,total}}
+function pass(){S.turn=(S.turn+1)%4;S.drawn=false;S.grabbed=null;if(!S.deck.length){S.over=true;S.end=null}}
+function useful(t,h){if(isOk(t))return 999;const a=real(t);let s=0;for(const u of h){if(u===t||isOk(u))continue;const b=real(u);
+if(b.c==a.c){const d=Math.abs(a.n-b.n);if(d==1)s+=4;else if(d==2)s+=2}else if(b.n==a.n)s+=3}return s+a.n/20}
+function isKonkan(p){const runs=S.melds.filter(m=>m.p==p&&m.run&&m.tiles.length==5);return runs.some(a=>runs.some(b=>a.c==b.c&&b.s==a.s+5))}
+function bot(){if(S.over||!isBot(S.turn))return;const p=S.turn,h=S.hands[p];
+if(S.pending.length){S.pending=[]}
+if(!S.drawn){const prev=S.discard[(p+3)%4],top=prev[prev.length-1];
+if(top&&S.opened[p]&&solve([...h,top]).list.some(m=>m.tiles.includes(top)))h.push(prev.pop());else h.push(S.deck.pop())}
+S.drawn=true;for(const t of h)if(winFull(p,t))return update();const r=solve(h),used=r.list.reduce((s,m)=>s+m.tiles.length,0),sneaky=!S.opened[p]&&used>=h.length-1;
+if(r.list.length&&(S.opened[p]||sneaky||r.pts>=need(p))){if(!S.opened[p]&&!sneaky)S.opened[p]=r.pts;
+for(const m of r.list){const rest=m.tiles.filter(t=>h.includes(t));if(rest.length<h.length){rest.forEach(t=>h.splice(h.indexOf(t),1));addMeld(p,m)}}}
+if(S.opened[p])for(let again=true;again;){again=false;for(const t of h.slice()){if(h.length<2)break;if(!isOk(t)&&S.melds.some(m=>extend(p,m,t))){again=true;break}}}
+if(sneaky&&h.length<=1){S.discard[p].push(...h.splice(0));finish(p,isKonkan(p));return update()}
+let w=0;for(let i=1;i<h.length;i++)if(useful(h[i],h)<useful(h[w],h))w=i;S.discard[p].push(...h.splice(w,1));if(!h.length)finish(p,false);else pass();update()}
+const inPending=t=>S.pending.some(m=>m.tiles.includes(t));
+const free=p=>S.hands[p].filter(t=>!(S.turn==p&&inPending(t)));
+function commit(p){for(const m of S.pending){m.tiles.forEach(t=>S.hands[p].splice(S.hands[p].indexOf(t),1));addMeld(p,m)}S.pending=[]}
+// every move is checked here, on the host
+function act(p,a){if(a.t=='next'){if(S.over){deal()}return}
+if(S.over||S.turn!=p)return;S.note=null;const hand=S.hands[p];
+const picked=(a.ids||[]).map(i=>free(p).find(t=>t.i===i)).filter(Boolean);
+const no=text=>{S.note={p,text};update()};
+if(a.t=='take'){if(S.drawn)return;hand.push(S.deck.pop());S.drawn=true}
+else if(a.t=='grab'){const d=S.discard[(p+3)%4];if(S.drawn||!d.length)return;const t=d.pop();S.grabbed=t.i;hand.push(t);S.drawn=true}
+else if(a.t=='add'){if(!S.drawn)return;const m=arrange(picked);if(!m)return no('ئەمە کۆمەڵەیەکی دروست نییە');
+if(picked.length>=free(p).length)return no('دەبێت پارچەیەک بۆ فڕێدان بمێنێت');
+if(S.opened[p]){picked.forEach(t=>hand.splice(hand.indexOf(t),1));addMeld(p,m)}else S.pending.push(m)}
+else if(a.t=='open'){if(!S.drawn||S.opened[p]||!S.pending.length)return;const sum=S.pending.reduce((s,m)=>s+m.pts,0);if(sum<need(p))return no('هێشتا '+(need(p)-sum)+' خاڵت کەمە');S.opened[p]=sum;commit(p)}
+else if(a.t=='back'){S.pending=[];const t=hand.find(t=>t.i===S.grabbed);if(t){hand.splice(hand.indexOf(t),1);S.discard[(p+3)%4].push(t);S.grabbed=null;S.drawn=false}}
+else if(a.t=='meld'){const m=S.melds[a.m];if(!S.drawn||!m||picked.length!=1)return;if(!S.opened[p])return no('سەرەتا دەبێت بیکەیتەوە');if(!extend(p,m,picked[0]))return no('ئەم پارچەیە لێرە ناگونجێت')}
+else if(a.t=='throw'){if(!S.drawn||(a.ids||[]).length!=1)return;const whole=hand.find(x=>x.i===a.ids[0]);if(whole&&winFull(p,whole))return update();const t=picked[0];if(!t)return;const sneaky=!S.opened[p]&&S.pending.length&&free(p).length==1,g=hand.find(x=>x.i===S.grabbed);
+if(g&&!sneaky&&(S.opened[p]||!inPending(g)))return no('دەبێت پارچە فڕێدراوەکە بەکاربهێنیت، یان «گەڕاندنەوە»');
+if(!S.opened[p]&&S.pending.length&&!sneaky)return no('بیکەرەوە یان «گەڕاندنەوە» دابگرە');
+if(sneaky)commit(p);hand.splice(hand.indexOf(t),1);S.discard[p].push(t);if(!hand.length)finish(p,sneaky&&isKonkan(p));else pass()}else return;update()}
+function update(){render();if(net)net.push();clearTimeout(timer);if(!isGuest()&&!S.over&&isBot(S.turn))timer=setTimeout(bot,900)}
+const send=a=>{sel=[];isGuest()?net.act(a):act(0,a)};
+function tileEl(t){const d=document.createElement('span');d.className='tile';if(!t)return d;if(t.f){d.textContent='★';d.classList.add('c'+S.ok.c)}else{d.textContent=t.n;d.classList.add('c'+t.c);if(isOk(t))d.classList.add('okey')}return d}
+const who=p=>p==seat?'تۆ':(!isGuest()&&isBot(p)?'🤖 '+BASE[p]:S.names[p])+((p+2)%4==seat?' (هاوتا)':'');
+function render(){const me=seat,team=me%2,my=!S.over&&S.turn==me,h=S.hands[me];
+let msg=S.over?(S.end?(S.end.konkan?'KonKan! ':'')+who(S.end.w)+' دەستەکەی بردەوە، سزا: '+S.end.total:'پارچە نەما، دەستەکە بێ سزا تەواو بوو'):my?(S.drawn?'کۆمەڵە دابنێ یان پارچەیەک فڕێ بدە':'نۆرەی تۆیە'):'نۆرەی '+who(S.turn);
+if(S.over&&S.round>=7)msg+=S.pen[0]==S.pen[1]?' | یەکسان':S.pen[team]<S.pen[1-team]?' | 🏆 تیمی تۆ بردیەوە':' | تیمی نەیار بردیەوە';
+if(S.note&&S.note.p==me&&my)msg=S.note.text;$('msg').textContent=msg;
+$('score').textContent='دەستی '+S.round+' لە ٧ | سزا: تیمی تۆ '+S.pen[team]+' — نەیار '+S.pen[1-team];
+const box=$('seats');box.textContent='';for(const o of[2,1,3,0]){const p=(me+o)%4,d=document.createElement('div');d.className='seat';d.textContent=(S.turn==p&&!S.over?'▶ ':'')+who(p)+' ('+S.hands[p].length+')'+(S.opened[p]?' ✓':'')+' ';
+S.melds.forEach((m,i)=>{if(m.p!=p)return;const g=document.createElement('span');g.className='meld';m.tiles.forEach(t=>g.append(tileEl(t)));g.onclick=()=>{if(my&&sel.length==1)send({t:'meld',m:i,ids:sel})};d.append(g)});box.append(d)}
+$('deck').textContent=S.deck.length;$('cap').replaceChildren(tileEl(S.cap));const prev=S.discard[(me+3)%4],top=prev[prev.length-1];$('disc').replaceChildren(tileEl(top));
+const P=$('pend');P.textContent='';if(my&&S.pending.length){P.append('خاڵ: '+S.pending.reduce((s,m)=>s+m.pts,0)+' / '+need(me)+' ');for(const m of S.pending){const g=document.createElement('span');g.className='meld';m.tiles.forEach(t=>g.append(tileEl(t)));P.append(g)}}
+const R=$('rack');R.textContent='';for(const t of free(me)){const b=document.createElement('button');if(sel.includes(t.i))b.className='sel';b.append(tileEl(t));b.onclick=()=>{sel=sel.includes(t.i)?sel.filter(x=>x!==t.i):[...sel,t.i];render()};R.append(b)}
+$('take').disabled=!(my&&!S.drawn);$('grab').disabled=!(my&&!S.drawn&&top);$('throw').disabled=!(my&&S.drawn&&sel.length==1);
+$('add').disabled=!(my&&S.drawn&&sel.length>=3);$('open').disabled=!(my&&S.drawn&&!S.opened[me]&&S.pending.length);$('back').disabled=!(my&&(S.pending.length||h.some(t=>t.i===S.grabbed)));
+$('next').hidden=isGuest()&&!S.over}
+$('take').onclick=()=>send({t:'take'});$('grab').onclick=()=>send({t:'grab'});$('open').onclick=()=>send({t:'open'});$('back').onclick=()=>send({t:'back'});
+$('add').onclick=()=>send({t:'add',ids:sel});$('throw').onclick=()=>send({t:'throw',ids:sel});
+// sorting only reorders my own rack
+let order=null;
+const sort=f=>{order=f;S.hands[seat].sort((a,b)=>f(real(a),real(b)));render()};
+$('sc').onclick=()=>sort((a,b)=>a.c-b.c||a.n-b.n);$('sn').onclick=()=>sort((a,b)=>a.n-b.n||a.c-b.c);
+$('next').onclick=()=>{if(S.over)return send({t:'next'});if(!confirm('ئەم دەستە بەجێبهێڵیت؟'))return;S.round--;deal()};
+deal();
+net=Net({game:'konkan',order:[2,1,3],act,
+rename:(p,n)=>{S.names[p]=n},
+joined:(p,n)=>{S.names[p]=n;update()},
+left:p=>{S.names[p]=BASE[p];update()},
+view:p=>{const hide=a=>a.map(()=>0);return{...S,hands:S.hands.map((h,i)=>i==p?h:hide(h)),deck:hide(S.deck),pending:S.turn==p?S.pending:[],grabbed:S.turn==p?S.grabbed:null}},
+load:(s,p)=>{S=s;seat=p;sel=sel.filter(i=>S.hands[p].some(t=>t.i===i));if(order)S.hands[p].sort((a,b)=>order(real(a),real(b)));render()}});
+setInterval(()=>{if(net.role=='host'&&!S.over&&S.turn&&!net.alive(S.turn))bot()},5000);
+</script></body></html>
