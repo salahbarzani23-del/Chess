@@ -227,7 +227,7 @@ side=null;setFen(f);hist=[];future=[];vs=null;arrow=null;$('play').textContent='
 catch(err){busy=false;status(err.code=='rate_limited'?'سنووری Claude پڕ بووە، دواتر تاقی بکەرەوە':'سکان سەرکەوتوو نەبوو، دووبارە تاقی بکەرەوە')}};
 let side=null;
 $('review').onclick=async()=>{if(busy)return;const all=[...hist,game.fen(),...future.slice().reverse()];if(all.length<2)return status('هێشتا هیچ جوڵەیەک نەکراوە');
-if(vs&&!new Chess(all[all.length-1]).game_over())return status('سەرەتا یارییەکە تەواو بکە یان بیوەستێنە');
+if(vs&&!(typeof over!='undefined'&&over)&&!new Chess(all[all.length-1]).game_over())return status('سەرەتا یارییەکە تەواو بکە یان بیوەستێنە');
 busy=true;changed();draw();const v=ver,out=$('explain'),res=[];
 for(let i=0;i<all.length;i++){status('شیکردنەوە… '+(i+1)+' / '+all.length);const c=new Chess(all[i]);
 if(c.game_over()){res.push({val:c.in_checkmate()?-100000:0});continue}
@@ -435,7 +435,7 @@ if(clk&&typeof m.left=='number'){clk[other(me)]=m.left;last=Date.now();show()}
 changed();lastMove=done;refresh();save()});
 c.on('close',()=>{if(c===conn)end()})}
 const ready=()=>me&&conn&&conn.open;
-$('ores').onclick=()=>{if(ready()&&!over&&confirm('دڵنیایت وازدەهێنیت؟')){send({t:'resign'});finish('وازت هێنا.')}};
+$('ores').onclick=()=>{if(ready()&&!over){if(Date.now()-(window.resAt||0)>4000){window.resAt=Date.now();return say('بۆ دڵنیایی، «وازدەهێنم» دووبارە دابگرە.')}send({t:'resign'});finish('وازت هێنا.')}};
 $('odraw').onclick=()=>{if(ready()&&!over){offer.draw=true;send({t:'draw'});say('پێشنیارەکە نێردرا.')}};
 $('orem').onclick=()=>{if(!ready()||!(over||game.game_over()))return say('یارییەکە هێشتا تەواو نەبووە.');offer.rematch=true;send({t:'rematch'});say('چاوەڕێی هاوڕێکەت بە.')};
 $('oform').onsubmit=e=>{e.preventDefault();const v=$('otext').value.trim();if(!v||!conn||!conn.open)return;send({t:'chat',s:v});note('تۆ',v);$('otext').value=''};
@@ -859,6 +859,58 @@ game.remove(s);if(pick!='x')game.put({type:pick.toLowerCase(),color:pick==pick.t
 $('board').addEventListener('pointerdown',e=>{if(edit)e.stopImmediatePropagation()},true);
 new MutationObserver(()=>{if((locked()&&(an||auto.w||auto.b))||(online()&&edit)){if(edit)busy=false;edit=false;pal.style.display='none';stop()}if(vs&&!online()&&(auto.w||auto.b||an))stop();run()}).observe($('board'),{childList:true});
 state()}
+</script>
+<script>
+{const b=document.createElement('button');b.id='greview';b.className='main';b.textContent='📊 Game Review';b.hidden=true;b.style.cssText='width:100%;margin:8px 0';
+$('wrap').after(b);
+b.onclick=async()=>{const p=$('review').onclick();$('explain').scrollIntoView({behavior:'smooth',block:'center'});await p};
+setInterval(()=>{const end=!puzzle&&hist.length>0&&!future.length&&(game.game_over()||(me&&over));b.hidden=!end},500)}
+</script>
+<script>
+// speed: work out end-of-game checks once per position, not several times a second
+{const C=window.Chess;window.Chess=function(f){const g=f===undefined?new C():new C(f);for(const n of['game_over','in_draw','in_threefold_repetition']){const run=g[n];let k,v;g[n]=()=>{const now=g.fen();if(now!==k){k=now;v=run()}return v}}return g}}
+// online: if a move got lost on the way, send it again
+{const apply=list=>{if(!Array.isArray(list)||list.length<=mv.length)return;for(const x of list.slice(mv.length)){const before=game.fen(),done=game.move(x);if(!done)return;hist.push(before);mv.push(x);changed();lastMove=done}future=[];refresh();save()};
+const w=wire;wire=(c,h)=>{w(c,h);c.on('data',m=>{if(!m||c!==conn||!me)return;if(m.t=='sync'&&m.n<mv.length)send({t:'fix',mv});else if(m.t=='fix'&&!over)apply(m.mv)})};
+setInterval(()=>{if(me&&conn&&conn.open&&!over)send({t:'sync',n:mv.length})},3000)}
+</script>
+<style>
+:root{--bg:#262421;--card:#35322f;--acc:#81b64c}
+#board div{background:#ebecd0}#board div.d{background:#739552}
+#board .mate,#board .check{background:#d32f2f!important}
+button{touch-action:manipulation;transition:transform .08s}button:active{transform:scale(.96)}
+button.main{background:#81b64c;color:#fff;box-shadow:0 4px 0 #4e7a2e;border:0}
+#board>div{touch-action:manipulation}
+body.big>#promo{display:flex!important;z-index:99}body.big>#result[style*=flex]{display:flex!important}
+body.big>#home{display:none!important}
+#home{position:fixed;inset:0;z-index:15;background:#262421;color:#fff;overflow:auto;padding:16px 16px 190px;direction:rtl}
+#home h1{text-align:center;margin:4px 0 14px}
+#home .g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#home .g button{min-height:110px;background:#3a3734;color:#fff;border:0;border-radius:14px;font-size:1.05rem;white-space:pre-line}
+#home footer{position:fixed;left:0;right:0;bottom:0;background:#1f1e1b;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+#hplay{width:100%;min-height:60px;font-size:1.5rem;font-weight:800}
+#home nav{display:flex;margin-top:12px}#home nav button{flex:1;background:none;border:0;color:#bbb;white-space:pre-line}
+#hbtn{position:fixed;top:8px;left:8px;z-index:10}body.big>#hbtn{display:none!important}
+</style>
+<script>
+{const get=()=>{try{return JSON.parse(localStorage.getItem('stats'))||{}}catch(e){return{}}},put=v=>{try{localStorage.setItem('stats',JSON.stringify(v))}catch(e){}};
+const day=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/864e5);
+const h=document.createElement('div');h.id='home';
+h.innerHTML='<h1>♞ شەتڕەنج</h1><p id="hstat" style="text-align:center"></p><div class="g"><button data-a="friend">👥\nیاری لەگەڵ هاوڕێ</button><button data-a="cpu">🤖\nدژی کۆمپیوتەر</button><button data-a="puz">🧩\nمەتەڵی ڕۆژانە</button><button data-a="board">🔍\nتەختە و شیکردنەوە</button></div><footer><button id="hplay" class="main" data-a="cpu">یاری بکە</button><nav><button data-a="home">♟️\nسەرەکی</button><button data-a="puz">🧩\nمەتەڵ</button><button data-a="friend">👥\nهاوڕێ</button><button data-a="board">☰\nزیاتر</button></nav></footer>';
+const hb=document.createElement('button');hb.id='hbtn';hb.textContent='🏠';document.body.append(h,hb);
+const show=on=>{h.style.display=on?'block':'none';hb.hidden=on;if(on){const t=get(),st=t.last>=day()-1?t.streak:0;$('hstat').textContent='🔥 '+(st||0)+' ڕۆژ  •  بردنەوە '+(t.w||0)+'  •  دۆڕان '+(t.l||0)+'  •  یەکسان '+(t.d||0)}};
+hb.onclick=()=>show(true);
+h.onclick=e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!a||a=='home')return;show(false);
+if(a=='friend'){$('online').open=true;$('online').scrollIntoView({behavior:'smooth'})}
+else if(a=='puz')$('puz').click();
+else{if(a=='cpu'&&!me&&!vs)$('play').click();$('wrap').scrollIntoView({behavior:'smooth'})}};
+show(!location.search.includes('room=')&&!me);
+let seen=false;new MutationObserver(()=>{const open=$('result').style.display=='flex';if(open&&!seen){const t=get(),r=$('rtitle').textContent,k=r.includes('تۆ بردتەوە')?'w':r=='یەکسان'?'d':'l';t[k]=(t[k]||0)+1;
+if(t.last!=day()){t.streak=t.last==day()-1?(t.streak||0)+1:1;t.last=day()}put(t)}seen=open}).observe($('result'),{attributes:true,attributeFilter:['style']})}
+// training and resign stay reachable next to the board, also in full screen
+{const train=$('oact').previousElementSibling;train.classList.add('navrow');$('wrap').after(train);
+const r=document.createElement('button');r.className='navrow';r.textContent='🏳️ وازدەهێنم';r.style.cssText='width:100%;margin:6px 0';r.onclick=()=>{$('ores').onclick();$('status').textContent=$('omsg').textContent};train.after(r);
+setInterval(()=>{r.style.display=me&&!over&&conn&&conn.open?'block':'none'},500)}
 </script>
 </body>
 </html>
