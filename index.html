@@ -548,9 +548,7 @@ const s=document.createElement('span');s.textContent=(c.turn()=='w'?all[i].split
 list.scrollTop=list.scrollHeight}
 const still=matchMedia('(prefers-reduced-motion:reduce)');let shown=game.fen();
 const oDraw=draw;draw=()=>{oDraw();trays();moveList();const f=game.fen();if(f==shown)return;shown=f;
-if(!lastMove||still.matches)return;const at=s=>{const i=(8-s[1])*8+'abcdefgh'.indexOf(s[0]);return $('board').children[flip?63-i:i]};
-const a=at(lastMove.from),b=at(lastMove.to),g=b.querySelector('img');if(!g)return;
-b.style.zIndex=2;g.animate([{transform:`translate(${a.offsetLeft-b.offsetLeft}px,${a.offsetTop-b.offsetTop}px)`},{transform:'none'}],{duration:180,easing:'ease-out'})};
+if(lastMove&&!still.matches&&window.glide)window.glide(lastMove)};
 const oTap=tap;tap=s=>{if(busy||(vs&&game.turn()!=vs))return oTap(s);const from=sel,n=hist.length;
 if(from&&game.moves({square:from,verbose:true}).some(m=>m.to==s&&m.promotion))return choose(s);
 oTap(s);if(from&&from!=s&&hist.length==n&&!sel)beep('bad')};
@@ -684,5 +682,104 @@ html{overscroll-behavior:none}
 #board img{position:absolute;left:2%;top:2%;width:96%;height:96%}
 #grade,html,body,#wrap{overflow-anchor:none}
 </style>
+<style>
+#more{background:var(--card);border-radius:10px;padding:10px;margin:8px 0}#more button{background:var(--bg)}#more select{font:inherit;width:100%;padding:8px;border-radius:8px}
+#vclock{text-align:center;font-weight:800;font-size:1.15rem;min-height:1.6em}
+#saved>div{display:flex;gap:6px;margin:4px 0}#saved button:first-child{flex:1}
+</style>
+<script>
+{const box=document.createElement('details');box.id='more';
+box.innerHTML='<summary>✨ تایبەتمەندی نوێ</summary><p>⏱️ کاتژمێر دژی کۆمپیوتەر</p><select id="vtime"><option value="0">بێ کات</option><option value="3">٣ خولەک</option><option value="5">٥ خولەک</option><option value="10">١٠ خولەک</option></select>'+
+'<div class="row"><button id="anl">📊 هەڵسەنگاندنی یاری</button><button id="m2">🧠 کشمات بە دوو جوڵە</button></div>'+
+'<div class="row"><button id="png">🖼️ وێنەی تەختە</button></div>'+
+'<div class="row"><button id="sv">💾 پاشەکەوتکردن</button></div><div id="saved"></div>';
+$('snd').parentNode.after(box);
+const clockEl=document.createElement('div');clockEl.id='vclock';$('wrap').before(clockEl);
+const online=()=>$('oact').hidden===false;
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const say=t=>{$('pmsg').textContent=t};
+
+// clock against the computer
+let clk=null,flag='',last=Date.now();
+const fmt=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0');
+const reset=()=>{const m=+$('vtime').value;clk=m?{w:m*60000,b:m*60000}:null;flag='';last=Date.now();clockEl.textContent=''};
+$('vtime').value=get('x-vtime',0);$('vtime').onchange=()=>{set('x-vtime',+$('vtime').value);reset()};reset();
+['new','play','puz','m2'].forEach(id=>$(id).addEventListener('click',reset));
+setInterval(()=>{const now=Date.now(),d=now-last;last=now;
+if(!clk||!vs||online()){clockEl.textContent='';return}
+if(!flag&&hist.length&&!game.game_over()){const t=game.turn();clk[t]=Math.max(0,clk[t]-d);
+if(!clk[t]){flag=t;changed();draw()}}
+clockEl.textContent=flag?(flag==vs?'⏰ کاتت تەواو بوو، دۆڕایت':'⏰ کاتی کۆمپیوتەر تەواو بوو، بردتەوە'):'تۆ '+fmt(clk[vs])+'  |  کۆمپیوتەر '+fmt(clk[vs=='w'?'b':'w'])},200);
+const tap0=tap;tap=s=>{if(flag&&vs)return;tap0(s)};
+
+// game review
+$('anl').onclick=()=>{if(online())return say('لە یاریی ئۆنلایندا بەردەست نییە');$('review').click();$('explain').scrollIntoView({behavior:'smooth',block:'center'})};
+
+// mate in two
+const M2=["R7/8/6p1/1k4K1/4p2Q/2P2Q2/8/8 w - - 0 1", "8/4Q3/4B3/8/7p/2k1K3/2P2Np1/8 w - - 0 1", "5k2/3p4/NR4K1/8/2p3P1/8/2B5/8 w - - 0 1", "8/3N4/2QQp3/8/2P5/6pk/8/3K4 w - - 0 1", "5BB1/8/5p2/8/3pK3/Q7/7P/1k6 w - - 0 1", "5k1N/8/2p5/8/8/3P2R1/1p2K3/Q7 w - - 0 1", "1K6/1p3Q2/N7/k7/2R5/4P3/2p5/8 w - - 0 1", "Q7/2Pk4/8/4p3/1p4K1/8/6N1/Q7 w - - 0 1", "5Q2/4K3/8/1pp4k/P6B/8/8/4B3 w - - 0 1", "K1Q5/8/8/5pR1/4P3/8/2Q1pk2/8 w - - 0 1", "6Q1/k1p5/p7/2NNP3/8/8/4K3/8 w - - 0 1", "8/8/3kp3/1p4N1/2P5/4Q3/7K/Q7 w - - 0 1", "8/4p3/2R1K3/B7/3k3p/8/N3P3/8 w - - 0 1", "1k6/8/1p5R/8/2p4P/3B3Q/K7/8 w - - 0 1", "8/8/3R4/4p1P1/p2R1B2/7k/8/7K w - - 0 1", "4N3/3P4/1K3Q2/7Q/3p2p1/8/8/3k4 w - - 0 1", "3R4/Q3p3/1p6/1R6/7k/3K4/5P2/8 w - - 0 1", "8/3Q4/1k6/3p2Q1/4p3/3P4/8/1K3N2 w - - 0 1", "4k3/Q2p3B/8/6K1/p6P/8/B7/8 w - - 0 1", "1k6/8/2RN4/P5p1/2Rp4/8/8/1K6 w - - 0 1"];
+let q=null,num=get('x-m2',0),seen=0;
+const mateIn1=g=>g.moves().some(m=>{g.move(m);const r=g.in_checkmate();g.undo();return r});
+const forced=g=>!g.game_over()&&g.moves().every(m=>{g.move(m);const r=mateIn1(g);g.undo();return r});
+const position=f=>{game=new Chess(f);hist=[];future=[];vs=null;side=null;flip=false;busy=false;changed();refresh();seen=0};
+const load=()=>{q=M2[num%M2.length];position(q);say('مەتەڵی '+(num%M2.length+1)+' لە '+M2.length+': سپی بە دوو جوڵە کشمات دەکات.')};
+$('m2').onclick=()=>{if(online()||busy)return;puzzle=null;$('play').textContent='دژی من یاری بکە';load();$('board').scrollIntoView({behavior:'smooth'})};
+['new','play','puz','turn'].forEach(id=>$(id).addEventListener('click',()=>q=null));
+const retry=t=>{say(t);const cur=q;busy=true;setTimeout(()=>{busy=false;if(q===cur){position(cur)}},900)};
+setInterval(()=>{if(!q||busy||hist.length==seen)return;
+if(hist.length<seen){seen=hist.length;return}
+seen=hist.length;
+if(hist.length==1){if(game.in_checkmate()||!forced(game))return retry('ئەمە نییە، دووبارە هەوڵ بدە.');
+const cur=q,fen=game.fen();busy=true;setTimeout(()=>{busy=false;if(q!==cur||game.fen()!=fen)return;const ms=game.moves({verbose:true}),m=ms[Math.random()*ms.length|0];
+hist.push(fen);lastMove=game.move(m);const mv=lastMove;changed();lastMove=mv;refresh();seen=hist.length;say('باشە! ئێستا کشماتی بکە.')},600)}
+else if(game.in_checkmate()){say('ئافەرین! 🎉');num++;set('x-m2',num);const cur=q;setTimeout(()=>{if(q===cur)load()},1800)}
+else retry('کشمات نەبوو، لە سەرەتاوە.')},150);
+
+// saved games
+function list(){const L=$('saved');L.textContent='';get('x-saved',[]).forEach((g,i)=>{const r=document.createElement('div'),a=document.createElement('button'),x=document.createElement('button');
+a.textContent=g.name;x.textContent='✕';
+a.onclick=()=>{if(online()||busy)return;q=null;puzzle=null;reset();game=new Chess(g.fen);hist=g.hist.slice();future=g.future.slice();vs=g.vs;side=g.vs;flip=g.flip;changed();
+$('play').textContent=vs?'وەستاندنی یاری':'دژی من یاری بکە';if(g.clk&&clk)clk={...g.clk};refresh();if(vs&&game.turn()!=vs&&!game.game_over())engineMove();$('board').scrollIntoView({behavior:'smooth'})};
+x.onclick=()=>{if(!confirm('بسڕێتەوە؟'))return;const all=get('x-saved',[]);all.splice(i,1);set('x-saved',all);list()};
+r.append(a,x);L.append(r)})}
+$('sv').onclick=()=>{if(online())return say('یاریی ئۆنلاین پاشەکەوت ناکرێت');const all=get('x-saved',[]);
+all.unshift({name:new Date().toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'})+' • '+Math.ceil(hist.length/2)+' جوڵە',fen:game.fen(),hist,future,vs,flip,clk});set('x-saved',all.slice(0,20));list();say('پاشەکەوت کرا ✓')};
+list();
+
+// board picture
+$('png').onclick=async()=>{const c=document.createElement('canvas');c.width=c.height=640;const x=c.getContext('2d'),b=game.board();
+for(let i=0;i<64;i++){const j=flip?63-i:i,r=j>>3,f=j%8,px=i%8*80,py=(i>>3)*80,p=b[r][f];x.fillStyle=(r+f)%2?'#6f925a':'#ecebd3';x.fillRect(px,py,80,80);
+if(p){const g=new Image();g.src=IMG[p.color+p.type];await g.decode();x.drawImage(g,px+2,py+2,76,76)}}
+const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='chess.png';a.click()};
+draw()}
+</script>
+<style>
+.fly{position:absolute;left:0;top:0;pointer-events:none;z-index:6;will-change:transform;filter:drop-shadow(0 6px 5px #0007)}
+#board>div.hide img{visibility:hidden}
+</style>
+<script>
+{const wrap=$('wrap'),flying=new Map();let dragged=0,drag=null;
+const cell=s=>{const i=(8-s[1])*8+'abcdefgh'.indexOf(s[0]);return $('board').children[flip?63-i:i]};
+const hide=()=>{for(const to of flying.keys())cell(to).classList.add('hide')};
+const ghost=(src,size)=>{const g=new Image();g.src=src;g.className='fly';g.style.width=g.style.height=size+'px';wrap.append(g);return g};
+function fly(from,to){const a=cell(from),b=cell(to),img=b.querySelector('img');if(!img)return;
+const n=a.offsetWidth,g=ghost(img.src,n),dist=Math.hypot(a.offsetLeft-b.offsetLeft,a.offsetTop-b.offsetTop)/n;
+const at=(c,k)=>`translate(${c.offsetLeft}px,${c.offsetTop}px) scale(${k})`,mid=`translate(${(a.offsetLeft+b.offsetLeft)/2}px,${(a.offsetTop+b.offsetTop)/2}px) scale(1.15)`;
+flying.get(to)?.remove();flying.set(to,g);b.classList.add('hide');
+const done=()=>{if(flying.get(to)!==g)return;flying.delete(to);g.remove();cell(to).classList.remove('hide')};
+g.animate([{transform:at(a,1)},{transform:mid},{transform:at(b,1)}],{duration:Math.min(380,230+dist*25),easing:'cubic-bezier(.35,0,.2,1)',fill:'forwards'}).onfinish=done}
+window.glide=m=>{if(Date.now()-dragged<300)return;fly(m.from,m.to);
+const f=m.flags||'',r=m.to[1];if(f.includes('k'))fly('h'+r,'f'+r);if(f.includes('q'))fly('a'+r,'d'+r)};
+const draw0=draw;draw=()=>{draw0();hide();if(drag&&drag.moved)cell(drag.s).classList.add('hide')};
+// the piece follows the finger while dragging
+const place=e=>{const r=wrap.getBoundingClientRect(),n=drag.n*1.6;drag.g.style.transform=`translate(${e.clientX-r.left-n/2}px,${e.clientY-r.top-n*.8}px)`};
+const stop=()=>{if(!drag)return;if(drag.g){drag.g.remove();cell(drag.s).classList.remove('hide')}drag=null};
+$('board').addEventListener('pointerdown',e=>{const d=e.target.closest('#board>div');if(!d||busy||(vs&&game.turn()!=vs))return;
+const i=[...$('board').children].indexOf(d),j=flip?63-i:i,s=sq(j>>3,j%8),p=game.get(s);
+if(p&&p.color==game.turn())drag={s,x:e.clientX,y:e.clientY,n:d.offsetWidth,src:IMG[p.color+p.type],moved:false}});
+addEventListener('pointermove',e=>{if(!drag)return;if(!drag.moved){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;drag.moved=true;drag.g=ghost(drag.src,drag.n*1.6);cell(drag.s).classList.add('hide')}place(e)});
+// capture phase: runs before the move is played, so a dropped piece is not animated twice
+addEventListener('pointerup',()=>{if(drag&&drag.moved)dragged=Date.now();stop()},true);
+addEventListener('pointercancel',stop)}
+</script>
 </body>
 </html>
