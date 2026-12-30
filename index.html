@@ -897,5 +897,37 @@ if(t.last!=day()){t.streak=t.last==day()-1?(t.streak||0)+1:1;t.last=day()}put(t)
 const r=document.createElement('button');r.className='navrow';r.textContent='🏳️ وازدەهێنم';r.style.cssText='width:100%;margin:6px 0';r.onclick=()=>{$('ores').onclick();$('status').textContent=$('omsg').textContent};train.after(r);
 setInterval(()=>{r.style.display=me&&!over&&conn&&conn.open?'block':'none'},500)}
 </script>
+<style>
+body:not(.big){padding-top:8px}
+body:not(.big)>h1{font-size:1.1rem;line-height:44px;margin:0 0 4px}
+body:not(.big) #wrap{margin-inline:-12px}
+body:not(.big) #board{border-radius:0}
+body:not(.big) #grade:empty{display:none}
+body[data-v] :is(#inst,#music,#extra,#more,#online,#tools,#pal,#pill,#evb,#tbar,.navrow,#elobox,#engine,#sheet,#explain,#greview,.row:has(>#best),.row:has(>#turn),.row:has(>#lines),.row:has(>#undo),.row:has(>#snd)){display:none!important}
+body[data-v=cpu] :is(.row:has(>#best),.row:has(>#undo),.row:has(>#lines),.row:has(>#turn)){display:grid!important}
+body[data-v=cpu] :is(#elobox){display:grid!important}
+body[data-v=cpu] :is(#engine,#sheet){display:block!important}
+body[data-v=anl] :is(.row:has(>#best),.row:has(>#turn),.row:has(>#lines),.row:has(>#undo),#tools,#elobox){display:grid!important}
+body[data-v=anl] :is(#engine,#sheet,#pill,#evb,#explain:not(:empty),#greview:not([hidden])){display:block!important}
+body[data-v=anl] #pal[style*=grid]{display:grid!important}
+body[data-v=friend] #online{display:block!important}
+body[data-v=friend] :is(#tbar[style*=block],.navrow[style*=block]){display:block!important}
+body[data-v=puz] .row:has(>#snd),body[data-v=more] .row:has(>#snd){display:grid!important}
+body[data-v=puz] .row:has(>#snd)>:not(#puz),body[data-v=more] #puz{display:none!important}
+body[data-v=more] :is(#inst:not([style*=none]),#music,#extra,#more){display:block!important}
+body[data-v=more] :is(#grade,#vclock){display:none!important}
+</style>
+<script>
+{const names={cpu:'🤖 دژی کۆمپیوتەر',friend:'👥 یاری لەگەڵ هاوڕێ',puz:'🧩 مەتەڵی ڕۆژانە',anl:'🔍 تەختە و شیکردنەوە',more:'⚙️ ڕێکخستن'};
+const view=v=>{document.body.dataset.v=v;document.querySelector('body>h1').textContent=names[v];
+if(v=='friend')$('online').open=true;if(v=='more')$('extra').open=$('more').open=true;
+setTimeout(()=>scrollTo(0,0),50)};
+const home=$('home');home.querySelector('nav button:last-child').dataset.a='more';
+home.querySelector('nav button:last-child').textContent='⚙️\nڕێکخستن';
+home.addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;const v={cpu:'cpu',friend:'friend',puz:'puz',board:'anl',more:'more'}[a];if(v)view(v)});
+$('anl').addEventListener('click',()=>view('anl'));$('m2').addEventListener('click',()=>view('puz'));
+$('saved').addEventListener('click',e=>{if(e.target.closest('button'))view('cpu')});
+view(location.search.includes('room=')||me?'friend':'cpu')}
+</script>
 </body>
 </html>
