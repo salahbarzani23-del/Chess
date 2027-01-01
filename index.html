@@ -676,10 +676,11 @@ setInterval(sheet,400)}
 {// green for switched on, red for switched off
 const state=b=>{const t=b.textContent;
 if(b.id=='snd')return !t.includes('بێدەنگ');
+if(b.id=='play')return t.includes('وەستاندن');
 if(t.includes('چاوبەستراوی'))return false;if(t.includes('داشەکان پیشان'))return true;
 if(t.includes('ڕاهێنان'))return t.includes('کۆتایی')?true:t.includes('داوای')?false:null;
 return /: کراوە$/.test(t)?true:/: داخراو$/.test(t)?false:null};
-const paint=()=>{for(const b of document.querySelectorAll('button')){const s=state(b);b.classList.toggle('on',s===true);b.classList.toggle('off',s===false)}};
+const paint=()=>{for(const b of document.querySelectorAll('button')){if(b.closest('#tools'))continue;const s=state(b);b.classList.toggle('on',s===true);b.classList.toggle('off',s===false)}};
 new MutationObserver(paint).observe(document.body,{subtree:true,childList:true,characterData:true});paint()}
 </script>
 <style>#grade{display:none!important}</style>
@@ -1055,5 +1056,50 @@ $('wrap').after(E('div',{id:'xbag'},btn('💾 پاشەکەوت','',()=>$('sv').c
 btn('📋 کۆپی FEN','',()=>navigator.clipboard.writeText(game.fen()).catch(()=>prompt('FEN',game.fen()))),btn('🎨 ڕەنگی تەختە','',()=>{const b=[...document.querySelectorAll('button')].find(x=>x!=event.target&&x.textContent.includes('ڕەنگی تەختە'));b&&b.click()})));
 tab('n')}
 </script>
+<style>
+.swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.swatches button{padding:6px 2px;font-size:.75rem;background:var(--card);min-width:0}.swatches button[aria-current=true]{outline:3px solid #4cc38a}
+.swatches i{display:block;width:44px;height:44px;margin:0 auto 4px;border-radius:8px}.swatches span img{width:34px;height:34px;margin:0 -3px}
+</style>
+<script>
+{const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+// board colours: name, light square, dark square (0-5 were already in the app)
+const BOARDS=[['سەوز','#ebecd0','#739552'],['دار','#f0d9b5','#a9764f'],['شین','#dee8f0','#5f87a8'],['مۆر','#eadcf5','#7d5a9e'],['سوور','#f6dede','#a8505a'],['خۆڵەمێشی','#d9dde1','#59626d'],
+['دەریا','#d6f1ee','#2f8f8a'],['زێڕ','#f7e7b4','#b8892b'],['شەو','#8f99b3','#3b4261'],['پەمەیی','#fde3ee','#d06c97'],['مەڕمەڕ','#f1f0ec','#9a9a94'],['پرتەقاڵی','#ffe6c7','#d2762c']];
+const css=document.createElement('style');
+css.textContent=BOARDS.slice(6).map(([,l,d],i)=>`[data-th="${i+6}"] #board div:not(.d,.sel,.last,.hint){background:${l}}[data-th="${i+6}"] #board div.d:not(.sel,.last,.hint){background:${d}}`).join('');
+document.head.append(css);
+// piece colours: [3 shades, outline, detail line] for white, then for black (plus its eye colour)
+const SETS=[['کلاسیک'],
+['دار',['#fff3dc','#edd09c','#b98a4e','#5a3a18','#8c6332'],['#a8693c','#713f1f','#3a1c0b','#1f0e04','#d29a6a','#f0d2b0']],
+['سەهۆڵ',['#ffffff','#dcefff','#93bfe6','#1d4a73','#4a7fae'],['#5b7fb5','#2d4a7c','#0f1e3d','#060d1f','#9ab8e6','#dbe8ff']],
+['زێڕ و ڕەش',['#fff6c9','#f4d063','#b8860b','#5c3f00','#8a6508'],['#5a5a60','#2a2a2e','#08080a','#000000','#c9a227','#f4d063']],
+['سوور',['#ffffff','#f6efe6','#cfc0ad','#4d3b2a','#8a7660'],['#d9545c','#a51f2b','#5c0a12','#2d0307','#f3a1a6','#ffd9dc']],
+['زمڕووت',['#f4fff8','#cdeedb','#85c3a2','#145238','#3f8a67'],['#3f9a74','#17684a','#06301f','#021a10','#8fd7b5','#d5f7e8']],
+['مۆر',['#fffaff','#eedcf7','#c2a0d8','#4b2368','#7c4f9e'],['#8a5cb8','#573086','#28104a','#14062a','#c6a4ea','#ecdcff']]];
+const ORIG={...IMG},W=['#fffdf7','#f4ead6','#c4b091','#4a3d2c','#8a7658'],B=['#6b6662','#3d3936','#171514','#0b0a09','#a59e97','#d8d2cb'];
+const paint=(key,n)=>{const set=SETS[n];if(!set[1])return ORIG[key];const w=key[0]=='w',from=w?W:B,to=w?set[1]:set[2];
+const svg=decodeURIComponent(ORIG[key].slice(19)).replace(new RegExp(from.join('|'),'g'),c=>to[from.indexOf(c)]);return 'data:image/svg+xml,'+encodeURIComponent(svg)};
+let board=+get('th')||0,piece=+get('pieces')||0;if(!BOARDS[board])board=0;if(!SETS[piece])piece=0;
+const apply=()=>{document.body.dataset.th=board;for(const k in ORIG)IMG[k]=paint(k,piece);draw()};
+const E=(tag,props,...kids)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...kids);return e};
+function openColors(){const box=E('div',{className:'xsheet'});
+const fill=()=>{const a=E('div',{className:'swatches'}),b=E('div',{className:'swatches'});
+BOARDS.forEach(([name,l,d],i)=>{const sq_=E('i');sq_.style.background=`conic-gradient(${d} 25%,${l} 0 50%,${d} 0 75%,${l} 0)`;const x=E('button',{type:'button',onclick:()=>{board=i;put('th',i);apply();fill()}},sq_,name);x.setAttribute('aria-current',i==board);a.append(x)});
+SETS.forEach(([name],i)=>{const x=E('button',{type:'button',onclick:()=>{piece=i;put('pieces',i);apply();fill()}},E('span',{},E('img',{src:paint('wn',i),alt:''}),E('img',{src:paint('bn',i),alt:''})),E('br'),name);x.setAttribute('aria-current',i==piece);b.append(x)});
+box.textContent='';box.append(E('div',{},E('h3',{textContent:'🎨 ڕەنگی تەختە'}),a,E('h3',{textContent:'♞ ڕەنگی بەردەکان'}),b,E('button',{type:'button',textContent:'✓ تەواو',className:'main',style:'width:100%;margin-top:12px',onclick:()=>box.remove()})))};
+box.onclick=e=>{if(e.target==box)box.remove()};fill();document.body.append(box)}
+window.openColors=openColors;
+// every "board colour" button now opens this picker
+for(const b of document.querySelectorAll('button'))if(b.textContent.includes('ڕەنگی تەختە')){b.textContent='🎨 ڕەنگەکان';b.onclick=openColors}
+document.getElementById('xmore').prepend(E('button',{type:'button',textContent:'🎨 ڕەنگی تەختە و بەردەکان',onclick:openColors}));
+apply()}
+</script>
+<style>
+/* switches in the tool grid: red dot = off, solid green = on */
+#tools button{position:relative}
+#tools button:is(:nth-child(1),:nth-child(2),:nth-child(3),:nth-child(7))::after{content:'';position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:#e0483c}
+#tools button.on{background:#2e8b47!important;color:#fff!important;outline:2px solid #8ff0b0}
+#tools button.on::after{background:#c8ffd8!important}
+</style>
 </body>
 </html>
